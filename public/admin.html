@@ -1,7 +1,401 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin | ICEMAN BOOK HUB</title><link rel="stylesheet" href="/style.css"></head>
-<body class="admin-page"><nav><a class="brand" href="/">❄ ICEMAN <span>BOOK HUB</span></a><a class="admin-link" href="/">View site ↗</a></nav>
-<main class="admin-wrap"><div class="admin-heading"><small>PRIVATE CONTROL ROOM</small><h1>Admin dashboard</h1><p>Manage your notebooks and purchase requests.</p></div>
-<section id="loginPanel" class="panel narrow"><h2>Admin access</h2><p>Enter your private PIN to continue.</p><form id="loginForm"><input name="pin" type="password" required placeholder="Admin PIN"><button class="cta full">Unlock dashboard</button></form></section>
-<div id="dashboard" class="hidden"><div class="dash-top"><h2>Your library</h2><button id="logout" class="outline">Log out</button></div>
-<section class="panel"><h3>＋ Upload a notebook</h3><form id="uploadForm" class="upload-grid" enctype="multipart/form-data"><div><label>Notebook title</label><input name="title" required placeholder="e.g. Biology notes"><label>Description / Readme</label><textarea name="description" required rows="4" placeholder="Explain what readers will learn…"></textarea><label>Price (0 means free)</label><input name="price" type="number" min="0" step="0.01" value="0" required></div><div><label>Notebook file (PDF)</label><input name="book" type="file" accept="application/pdf,.pdf" required><label>Cover picture (optional)</label><input name="cover" type="file" accept="image/png,image/jpeg,image/webp"><p class="hint">Upload a PDF notebook and an optional cover image. The description appears as the book’s Readme.</p><button class="cta full">Publish notebook ↗</button></div></form><div id="uploadMsg" class="notice"></div></section>
-<section class="panel"><h3>Purchase requests</h3><div id="requests"></div></section><section class="panel"><h3>Published notebooks</h3><div id="adminBooks"></div></section></div></main><script src="/admin.js"></script></body></html>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#071321">
+
+  <title>Admin Dashboard | ICEMAN BOOK HUB</title>
+
+  <link rel="stylesheet" href="/style.css">
+</head>
+
+<body class="admin-page">
+
+  <nav>
+    <a class="brand" href="/">
+      ❄ ICEMAN <span>BOOK HUB</span>
+    </a>
+
+    <a class="admin-link" href="/">
+      View website ↗
+    </a>
+  </nav>
+
+  <main class="admin-wrap">
+
+    <div class="admin-heading">
+      <small>PRIVATE CONTROL ROOM</small>
+      <h1>Admin dashboard</h1>
+      <p>Manage your library, visitors and website activity.</p>
+    </div>
+
+    <!-- ADMIN LOGIN -->
+
+    <section id="loginPanel" class="panel narrow">
+      <h2>Admin access</h2>
+
+      <p>Enter your private PIN to continue.</p>
+
+      <form id="loginForm">
+        <label for="adminPin">Admin PIN</label>
+
+        <input
+          id="adminPin"
+          name="pin"
+          type="password"
+          autocomplete="current-password"
+          required
+          placeholder="Enter your admin PIN"
+        >
+
+        <button class="cta full" type="submit">
+          Unlock dashboard
+        </button>
+      </form>
+    </section>
+
+    <!-- ADMIN DASHBOARD -->
+
+    <div id="dashboard" class="hidden">
+
+      <div class="dash-top">
+        <div>
+          <h2>Control centre</h2>
+          <p class="hint">Your website overview and management tools.</p>
+        </div>
+
+        <div class="actions">
+          <button id="refreshDashboard" class="outline" type="button">
+            ↻ Refresh
+          </button>
+
+          <button id="logout" class="reject" type="button">
+            Log out
+          </button>
+        </div>
+      </div>
+
+      <!-- VISITOR STATISTICS -->
+
+      <section class="panel">
+        <h3>❄ Visitor analytics</h3>
+
+        <p class="hint">
+          Overview of visitors and activity recorded by your website.
+        </p>
+
+        <div class="upload-grid">
+
+          <div>
+            <div class="admin-book">
+              <div>
+                <b>Online visitors</b>
+                <p>Currently active visitor sessions</p>
+                <h2 id="onlineVisitors">0</h2>
+              </div>
+            </div>
+
+            <div class="admin-book">
+              <div>
+                <b>Total visitors</b>
+                <p>Recorded unique visitor sessions</p>
+                <h2 id="totalVisitors">0</h2>
+              </div>
+            </div>
+
+            <div class="admin-book">
+              <div>
+                <b>Today's visitors</b>
+                <p>Visitors recorded today</p>
+                <h2 id="todayVisitors">0</h2>
+              </div>
+            </div>
+
+            <div class="admin-book">
+              <div>
+                <b>Monthly visitors</b>
+                <p>Visitors recorded this month</p>
+                <h2 id="monthlyVisitors">0</h2>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="admin-book">
+              <div>
+                <b>Total page views</b>
+                <p>Pages viewed on your website</p>
+                <h2 id="pageViews">0</h2>
+              </div>
+            </div>
+
+            <div class="admin-book">
+              <div>
+                <b>Registered users</b>
+                <p id="registeredUsers">Registration not implemented</p>
+              </div>
+            </div>
+
+            <div class="admin-book">
+              <div>
+                <b>Total published books</b>
+                <p>Books in your library</p>
+                <h2 id="totalBooks">0</h2>
+              </div>
+            </div>
+
+            <div class="admin-book">
+              <div>
+                <b>Total purchase requests</b>
+                <p>All submitted requests</p>
+                <h2 id="totalRequests">0</h2>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- PURCHASE STATISTICS -->
+
+      <section class="panel">
+        <h3>Purchase overview</h3>
+
+        <div class="upload-grid">
+
+          <div class="admin-book">
+            <div>
+              <b>Pending requests</b>
+              <h2 id="pendingRequests">0</h2>
+            </div>
+          </div>
+
+          <div class="admin-book">
+            <div>
+              <b>Approved requests</b>
+              <h2 id="approvedRequests">0</h2>
+            </div>
+          </div>
+
+          <div class="admin-book">
+            <div>
+              <b>Rejected requests</b>
+              <h2 id="rejectedRequests">0</h2>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- SERVER MONITORING -->
+
+      <section class="panel">
+        <h3>⚡ Server monitoring</h3>
+
+        <p class="hint">
+          Monitor server performance and recorded network traffic.
+        </p>
+
+        <p>
+          <b>Server status:</b>
+          <span id="serverStatus">Waiting for data...</span>
+        </p>
+
+        <div class="upload-grid">
+
+          <div>
+            <div class="admin-book">
+              <div>
+                <b>Server uptime</b>
+                <h2 id="uptime">--</h2>
+              </div>
+            </div>
+
+            <div class="admin-book">
+              <div>
+                <b>Requests per minute</b>
+                <h2 id="requestRate">0</h2>
+              </div>
+            </div>
+
+            <div class="admin-book">
+              <div>
+                <b>Total requests handled</b>
+                <h2 id="totalRequestsHandled">0</h2>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="admin-book">
+              <div>
+                <b>Incoming traffic</b>
+                <h2 id="incomingBytes">0</h2>
+              </div>
+            </div>
+
+            <div class="admin-book">
+              <div>
+                <b>Outgoing traffic</b>
+                <h2 id="outgoingBytes">0</h2>
+              </div>
+            </div>
+
+            <div class="admin-book">
+              <div>
+                <b>Average response time</b>
+                <h2 id="averageResponseTime">0</h2>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="admin-book">
+          <div>
+            <b>Database health</b>
+            <p id="databaseStatus">Checking database...</p>
+          </div>
+        </div>
+
+        <p class="hint">
+          Traffic figures are server-recorded request measurements.
+          They are not a live internet speed test.
+        </p>
+      </section>
+
+      <!-- UPLOAD BOOK -->
+
+      <section class="panel">
+
+        <h3>＋ Upload a notebook</h3>
+
+        <form
+          id="uploadForm"
+          class="upload-grid"
+          enctype="multipart/form-data"
+        >
+
+          <div>
+
+            <label for="bookTitle">Notebook title</label>
+
+            <input
+              id="bookTitle"
+              name="title"
+              required
+              maxlength="200"
+              placeholder="e.g. Biology notes"
+            >
+
+            <label for="bookDescription">
+              Description / Readme
+            </label>
+
+            <textarea
+              id="bookDescription"
+              name="description"
+              required
+              rows="5"
+              placeholder="Explain what readers will learn..."
+            ></textarea>
+
+            <label for="bookPrice">Price (0 means free)</label>
+
+            <input
+              id="bookPrice"
+              name="price"
+              type="number"
+              min="0"
+              step="0.01"
+              value="0"
+              required
+            >
+
+          </div>
+
+          <div>
+
+            <label for="bookFile">Notebook file (PDF)</label>
+
+            <input
+              id="bookFile"
+              name="book"
+              type="file"
+              accept="application/pdf,.pdf"
+              required
+            >
+
+            <label for="bookCover">Cover picture (optional)</label>
+
+            <input
+              id="bookCover"
+              name="cover"
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+            >
+
+            <p class="hint">
+              Upload your PDF and an optional cover picture.
+              Your description will appear as the book's Readme.
+            </p>
+
+            <button class="cta full" type="submit">
+              Publish notebook ↗
+            </button>
+
+          </div>
+
+        </form>
+
+        <div
+          id="uploadMsg"
+          class="notice"
+          role="status"
+          aria-live="polite"
+        ></div>
+
+      </section>
+
+      <!-- PURCHASE REQUESTS -->
+
+      <section class="panel">
+
+        <h3>Purchase requests</h3>
+
+        <p class="hint">
+          Review requests and approve or reject payments.
+        </p>
+
+        <div id="requests">
+          <p class="hint">Loading purchase requests...</p>
+        </div>
+
+      </section>
+
+      <!-- PUBLISHED BOOKS -->
+
+      <section class="panel">
+
+        <h3>Published notebooks</h3>
+
+        <p class="hint">
+          View and manage the notebooks currently available on your website.
+        </p>
+
+        <div id="adminBooks">
+          <p class="hint">Loading published notebooks...</p>
+        </div>
+
+      </section>
+
+    </div>
+
+  </main>
+
+  <script src="/admin.js" defer></script>
+
+</body>
+</html>
