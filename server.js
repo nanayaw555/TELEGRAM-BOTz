@@ -15,27 +15,27 @@ const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const ROOT = __dirname;
 
-// Set DATA_DIR and UPLOADS_DIR to your persistent disk paths on Render.
 const DATA = process.env.DATA_DIR || path.join(ROOT, "data");
 const UPLOADS = process.env.UPLOADS_DIR || path.join(ROOT, "uploads");
 const BOOKS = path.join(UPLOADS, "books");
 const IMAGES = path.join(UPLOADS, "images");
 
-[DATA, BOOKS, IMAGES].forEach(directory => {
+for (const directory of [DATA, BOOKS, IMAGES]) {
   fs.mkdirSync(directory, { recursive: true });
-});
+}
 
-// Production must use real secrets.
 if (process.env.NODE_ENV === "production") {
   if (!process.env.SESSION_SECRET || !process.env.ADMIN_PIN) {
-    throw new Error("SESSION_SECRET and ADMIN_PIN must be configured in production.");
+    throw new Error("SESSION_SECRET and ADMIN_PIN must be configured.");
   }
+
   if (process.env.SESSION_SECRET.length < 32) {
     throw new Error("SESSION_SECRET must contain at least 32 characters.");
   }
 }
 
 const db = new Database(path.join(DATA, "library.sqlite"));
+
 db.pragma("journal_mode = WAL");
 db.pragma("foreign_keys = ON");
 db.pragma("busy_timeout = 5000");
@@ -82,12 +82,19 @@ app.use(helmet({
   contentSecurityPolicy: false
 }));
 
-app.use(express.urlencoded({ extended: false, limit: "1mb" }));
-app.use(express.json({ limit: "1mb" }));
+app.use(express.urlencoded({
+  extended: false,
+  limit: "1mb"
+}));
+
+app.use(express.json({
+  limit: "1mb"
+}));
 
 app.use(session({
   name: "iceman.sid",
-  secret: process.env.SESSION_SECRET || crypto.randomBytes(32).toString("hex"),
+  secret: process.env.SESSION_SECRET ||
+    crypto.randomBytes(32).toString("hex"),
   resave: false,
   saveUninitialized: false,
   cookie: {
@@ -98,7 +105,8 @@ app.use(session({
   }
 }));
 
-// Basic server traffic measurements.
+// SERVER TRAFFIC MONITORING
+
 const traffic = {
   totalRequests: 0,
   incomingBytes: 0,
@@ -109,19 +117,28 @@ const traffic = {
 
 app.use((req, res, next) => {
   const started = Date.now();
+
   traffic.totalRequests++;
-  traffic.incomingBytes += Number(req.get("content-length") || 0);
+
+  traffic.incomingBytes += Number(
+    req.get("content-length") || 0
+  );
 
   traffic.requestTimes.push(started);
+
   traffic.requestTimes = traffic.requestTimes.filter(
     time => time >= Date.now() - 60000
   );
 
   res.on("finish", () => {
     const duration = Date.now() - started;
-    traffic.outgoingBytes += Number(res.getHeader("content-length") || 0);
+
+    traffic.outgoingBytes += Number(
+      res.getHeader("content-length") || 0
+    );
 
     traffic.responseTimes.push(duration);
+
     if (traffic.responseTimes.length > 1000) {
       traffic.responseTimes.shift();
     }
@@ -130,14 +147,18 @@ app.use((req, res, next) => {
   next();
 });
 
-// Privacy-conscious visitor tracking.
-// No IP addresses or personal device details are stored.
+// PRIVACY-CONSCIOUS VISITOR TRACKING
+
 app.use((req, res, next) => {
-  if (req.path.startsWith("/api/admin")) return next();
+  if (req.path.startsWith("/api/admin")) {
+    return next();
+  }
 
   const now = Math.floor(Date.now() / 1000);
+
   const visitorId = req.session.visitorId ||
-    (req.session.visitorId = crypto.randomBytes(16).toString("hex"));
+    (req.session.visitorId =
+      crypto.randomBytes(16).toString("hex"));
 
   const isPageView =
     req.method === "GET" &&
@@ -157,6 +178,7 @@ app.use((req, res, next) => {
           page_views = page_views + ?
       WHERE visitor_id = ?
     `).run(now, isPageView ? 1 : 0, visitorId);
+
   } else if (isPageView) {
     db.prepare(`
       INSERT INTO visitor_sessions
@@ -168,35 +190,71 @@ app.use((req, res, next) => {
   next();
 });
 
+// STATIC WEBSITE FILES
+
 app.use(express.static(path.join(ROOT, "public")));
 app.use("/uploads/images", express.static(IMAGES));
+
+// FILE UPLOAD CONFIGURATION
 
 const upload = multer({
   storage: multer.diskStorage({
     destination: (req, file, cb) => {
-      cb(null, file.fieldname === "cover" ? IMAGES : BOOKS);
+      cb(
+        null,
+        file.fieldname === "cover" ? IMAGES : BOOKS
+      );
     },
+
     filename: (req, file, cb) => {
-      const extension = path.extname(file.originalname).toLowerCase();
-      cb(null, crypto.randomBytes(16).toString("hex") + extension);
+      const extension = path.extname(
+        file.originalname
+      ).toLowerCase();
+
+      cb(
+        null,
+        crypto.randomBytes(16).toString("hex") + extension
+      );
     }
   }),
+
   limits: {
     fileSize: 25 * 1024 * 1024,
     files: 2
   },
-  fileFilter: (req, file, cb) => {
-    const extension = path.extname(file.originalname).toLowerCase();
 
-    if (file.fieldname === "book" && extension !== ".pdf") {
-      return cb(new Error("Only PDF notebooks are allowed."));
+  fileFilter: (req, file, cb) => {
+    const extension = path.extname(
+      file.originalname
+    ).toLowerCase();
+
+    if (file.fieldname === "book") {
+      if (
+        extension !== ".pdf" ||
+        file.mimetype !== "application/pdf"
+      ) {
+        return cb(
+          new Error("Only PDF notebooks are allowed.")
+        );
+      }
     }
 
-    if (
-      file.fieldname === "cover" &&
-      ![".jpg", ".jpeg", ".png", ".webp"].includes(extension)
-    ) {
-      return cb(new Error("Cover must be JPG, PNG or WEBP."));
+    if (file.fieldname === "cover") {
+      const allowed = {
+        ".jpg": ["image/jpeg"],
+        ".jpeg": ["image/jpeg"],
+        ".png": ["image/png"],
+        ".webp": ["image/webp"]
+      };
+
+      if (
+        !allowed[extension] ||
+        !allowed[extension].includes(file.mimetype)
+      ) {
+        return cb(
+          new Error("Cover must be JPG, PNG or WEBP.")
+        );
+      }
     }
 
     if (!["book", "cover"].includes(file.fieldname)) {
@@ -207,9 +265,14 @@ const upload = multer({
   }
 });
 
+// ADMIN SECURITY
+
 const adminOnly = (req, res, next) => {
   if (req.session.admin) return next();
-  res.status(401).json({ error: "Admin login required." });
+
+  res.status(401).json({
+    error: "Admin login required."
+  });
 };
 
 const loginLimiter = rateLimit({
@@ -227,19 +290,33 @@ const requestLimiter = rateLimit({
 });
 
 function validId(value) {
-  return /^\d+$/.test(String(value)) && Number(value) > 0;
+  return /^\d+$/.test(String(value)) &&
+    Number(value) > 0;
 }
 
 function removeStoredFile(directory, filename) {
-  if (!filename || path.basename(filename) !== filename) return;
+  if (!filename || path.basename(filename) !== filename) {
+    return;
+  }
 
   const filePath = path.join(directory, filename);
+
   if (fs.existsSync(filePath)) {
     fs.unlinkSync(filePath);
   }
 }
 
-// Public configuration.
+function safeDownloadName(title) {
+  const clean = String(title || "notebook")
+    .replace(/[<>:"/\\|?*\x00-\x1f]/g, "_")
+    .trim()
+    .slice(0, 120);
+
+  return `${clean || "notebook"}.pdf`;
+}
+
+// PUBLIC CONFIGURATION
+
 app.get("/api/config", (req, res) => {
   res.json({
     currency: process.env.CURRENCY || "GHS",
@@ -247,7 +324,8 @@ app.get("/api/config", (req, res) => {
   });
 });
 
-// Public book catalogue.
+// PUBLIC BOOK CATALOGUE
+
 app.get("/api/books", (req, res) => {
   const books = db.prepare(`
     SELECT id, title, description, price, cover, created_at
@@ -258,12 +336,24 @@ app.get("/api/books", (req, res) => {
   res.json(books);
 });
 
-// Admin login.
+// ADMIN LOGIN
+
 app.post("/api/admin/login", loginLimiter, (req, res, next) => {
   const pin = String(req.body.pin || "");
+  const configuredPin = String(process.env.ADMIN_PIN || "");
 
-  if (!process.env.ADMIN_PIN || pin !== process.env.ADMIN_PIN) {
-    return res.status(403).json({ error: "Incorrect PIN." });
+  const supplied = Buffer.from(pin);
+  const expected = Buffer.from(configuredPin);
+
+  const correct =
+    supplied.length > 0 &&
+    supplied.length === expected.length &&
+    crypto.timingSafeEqual(supplied, expected);
+
+  if (!correct) {
+    return res.status(403).json({
+      error: "Incorrect PIN."
+    });
   }
 
   req.session.regenerate(error => {
@@ -273,36 +363,45 @@ app.post("/api/admin/login", loginLimiter, (req, res, next) => {
 
     req.session.save(error => {
       if (error) return next(error);
+
       res.json({ ok: true });
     });
   });
 });
 
 app.get("/api/admin/session", (req, res) => {
-  res.json({ loggedIn: !!req.session.admin });
+  res.json({
+    loggedIn: !!req.session.admin
+  });
 });
 
 app.post("/api/admin/logout", adminOnly, (req, res) => {
   req.session.destroy(error => {
     if (error) {
-      return res.status(500).json({ error: "Logout failed." });
+      return res.status(500).json({
+        error: "Logout failed."
+      });
     }
 
     res.clearCookie("iceman.sid");
+
     res.json({ ok: true });
   });
 });
 
-// Admin book list.
+// ADMIN BOOK LIST
+
 app.get("/api/admin/books", adminOnly, (req, res) => {
   const books = db.prepare(`
-    SELECT * FROM books ORDER BY id DESC
+    SELECT * FROM books
+    ORDER BY id DESC
   `).all();
 
   res.json(books);
 });
 
-// Upload a new notebook.
+// UPLOAD NOTEBOOK
+
 app.post(
   "/api/admin/books",
   adminOnly,
@@ -312,30 +411,51 @@ app.post(
   ]),
   (req, res) => {
     const title = String(req.body.title || "").trim();
-    const description = String(req.body.description || "").trim();
+    const description = String(
+      req.body.description || ""
+    ).trim();
+
     const amount = Number(req.body.price || 0);
+
     const bookFile = req.files?.book?.[0];
     const coverFile = req.files?.cover?.[0];
 
-    if (!title || !description || !bookFile) {
-      if (bookFile) removeStoredFile(BOOKS, bookFile.filename);
-      if (coverFile) removeStoredFile(IMAGES, coverFile.filename);
+    if (
+      !title ||
+      !description ||
+      !bookFile ||
+      title.length > 200 ||
+      description.length > 10000
+    ) {
+      if (bookFile) {
+        removeStoredFile(BOOKS, bookFile.filename);
+      }
+
+      if (coverFile) {
+        removeStoredFile(IMAGES, coverFile.filename);
+      }
 
       return res.status(400).json({
-        error: "Title, description and a PDF notebook are required."
+        error: "Enter a valid title, description and PDF notebook."
       });
     }
 
     if (!Number.isFinite(amount) || amount < 0) {
       removeStoredFile(BOOKS, bookFile.filename);
-      if (coverFile) removeStoredFile(IMAGES, coverFile.filename);
 
-      return res.status(400).json({ error: "Enter a valid price." });
+      if (coverFile) {
+        removeStoredFile(IMAGES, coverFile.filename);
+      }
+
+      return res.status(400).json({
+        error: "Enter a valid price."
+      });
     }
 
     try {
       const info = db.prepare(`
-        INSERT INTO books (title, description, price, filename, cover)
+        INSERT INTO books
+        (title, description, price, filename, cover)
         VALUES (?, ?, ?, ?, ?)
       `).run(
         title,
@@ -345,74 +465,122 @@ app.post(
         coverFile?.filename || null
       );
 
-      res.json({ ok: true, id: info.lastInsertRowid });
+      res.json({
+        ok: true,
+        id: info.lastInsertRowid
+      });
+
     } catch (error) {
       removeStoredFile(BOOKS, bookFile.filename);
-      if (coverFile) removeStoredFile(IMAGES, coverFile.filename);
+
+      if (coverFile) {
+        removeStoredFile(IMAGES, coverFile.filename);
+      }
+
       throw error;
     }
   }
 );
 
-// Edit an existing notebook.
+// EDIT NOTEBOOK
+
 app.put(
   "/api/admin/books/:id",
   adminOnly,
   (req, res, next) => {
     if (!validId(req.params.id)) {
-      return res.status(400).json({ error: "Invalid book ID." });
+      return res.status(400).json({
+        error: "Invalid book ID."
+      });
     }
+
     next();
   },
+
   upload.fields([
     { name: "book", maxCount: 1 },
     { name: "cover", maxCount: 1 }
   ]),
+
   (req, res) => {
     const book = db.prepare(
       "SELECT * FROM books WHERE id = ?"
     ).get(req.params.id);
 
     if (!book) {
-      return res.status(404).json({ error: "Book not found." });
+      return res.status(404).json({
+        error: "Book not found."
+      });
     }
 
-    const title = String(req.body.title ?? book.title).trim();
+    const title = String(
+      req.body.title ?? book.title
+    ).trim();
+
     const description = String(
       req.body.description ?? book.description
     ).trim();
-    const amount = Number(req.body.price ?? book.price);
 
-    if (!title || !description || !Number.isFinite(amount) || amount < 0) {
+    const amount = Number(
+      req.body.price ?? book.price
+    );
+
+    const newBook = req.files?.book?.[0];
+    const newCover = req.files?.cover?.[0];
+
+    if (
+      !title ||
+      !description ||
+      title.length > 200 ||
+      description.length > 10000 ||
+      !Number.isFinite(amount) ||
+      amount < 0
+    ) {
+      if (newBook) removeStoredFile(BOOKS, newBook.filename);
+      if (newCover) removeStoredFile(IMAGES, newCover.filename);
+
       return res.status(400).json({
         error: "Enter a valid title, description and price."
       });
     }
-
-    const newBook = req.files?.book?.[0];
-    const newCover = req.files?.cover?.[0];
 
     const filename = newBook?.filename || book.filename;
     const cover = newCover?.filename || book.cover;
 
     db.prepare(`
       UPDATE books
-      SET title = ?, description = ?, price = ?,
-          filename = ?, cover = ?
+      SET title = ?,
+          description = ?,
+          price = ?,
+          filename = ?,
+          cover = ?
       WHERE id = ?
-    `).run(title, description, amount, filename, cover, book.id);
+    `).run(
+      title,
+      description,
+      amount,
+      filename,
+      cover,
+      book.id
+    );
 
     if (newBook) removeStoredFile(BOOKS, book.filename);
-    if (newCover && book.cover) removeStoredFile(IMAGES, book.cover);
+
+    if (newCover && book.cover) {
+      removeStoredFile(IMAGES, book.cover);
+    }
 
     res.json({ ok: true });
   }
 );
 
-// Delete a notebook and its related requests.
+// DELETE NOTEBOOK
+
 app.delete("/api/admin/books/:id", adminOnly, (req, res) => {
   if (!validId(req.params.id)) {
-    return res.status(400).json({ error: "Invalid book ID." });
+    return res.status(400).json({
+      error: "Invalid book ID."
+    });
   }
 
   const book = db.prepare(
@@ -420,15 +588,22 @@ app.delete("/api/admin/books/:id", adminOnly, (req, res) => {
   ).get(req.params.id);
 
   if (!book) {
-    return res.status(404).json({ error: "Book not found." });
+    return res.status(404).json({
+      error: "Book not found."
+    });
   }
 
-  const removeBook = db.transaction(() => {
-    db.prepare("DELETE FROM requests WHERE book_id = ?").run(book.id);
-    db.prepare("DELETE FROM books WHERE id = ?").run(book.id);
+  const deleteBook = db.transaction(() => {
+    db.prepare(
+      "DELETE FROM requests WHERE book_id = ?"
+    ).run(book.id);
+
+    db.prepare(
+      "DELETE FROM books WHERE id = ?"
+    ).run(book.id);
   });
 
-  removeBook();
+  deleteBook();
 
   removeStoredFile(BOOKS, book.filename);
   removeStoredFile(IMAGES, book.cover);
@@ -436,12 +611,15 @@ app.delete("/api/admin/books/:id", adminOnly, (req, res) => {
   res.json({ ok: true });
 });
 
-// Purchase requests.
+// CUSTOMER PURCHASE REQUEST
+
 app.post("/api/requests", requestLimiter, (req, res) => {
   const bookId = Number(req.body.bookId);
 
   if (!validId(bookId)) {
-    return res.status(400).json({ error: "Invalid book." });
+    return res.status(400).json({
+      error: "Invalid book."
+    });
   }
 
   const book = db.prepare(
@@ -449,7 +627,9 @@ app.post("/api/requests", requestLimiter, (req, res) => {
   ).get(bookId);
 
   if (!book) {
-    return res.status(404).json({ error: "Book not found." });
+    return res.status(404).json({
+      error: "Book not found."
+    });
   }
 
   if (book.price <= 0) {
@@ -459,9 +639,15 @@ app.post("/api/requests", requestLimiter, (req, res) => {
   }
 
   const name = String(req.body.name || "").trim();
-  const phone = String(req.body.phone || "").replace(/[^\d+]/g, "");
 
-  if (name.length < 2 || phone.replace(/\D/g, "").length < 9) {
+  const phone = String(req.body.phone || "")
+    .replace(/[^\d+]/g, "");
+
+  if (
+    name.length < 2 ||
+    name.length > 100 ||
+    phone.replace(/\D/g, "").length < 9
+  ) {
     return res.status(400).json({
       error: "Enter your name and a valid WhatsApp number."
     });
@@ -479,7 +665,8 @@ app.post("/api/requests", requestLimiter, (req, res) => {
   });
 });
 
-// Admin purchase requests.
+// ADMIN PURCHASE REQUESTS
+
 app.get("/api/admin/requests", adminOnly, (req, res) => {
   const requests = db.prepare(`
     SELECT requests.*,
@@ -493,77 +680,112 @@ app.get("/api/admin/requests", adminOnly, (req, res) => {
   res.json(requests);
 });
 
-// Approve a purchase request.
-app.post("/api/admin/requests/:id/approve", adminOnly, (req, res) => {
-  if (!validId(req.params.id)) {
-    return res.status(400).json({ error: "Invalid request ID." });
-  }
+// APPROVE PURCHASE
 
-  const item = db.prepare(`
-    SELECT requests.*, books.filename, books.title
-    FROM requests
-    JOIN books ON books.id = requests.book_id
-    WHERE requests.id = ?
-  `).get(req.params.id);
+app.post(
+  "/api/admin/requests/:id/approve",
+  adminOnly,
+  (req, res) => {
+    if (!validId(req.params.id)) {
+      return res.status(400).json({
+        error: "Invalid request ID."
+      });
+    }
 
-  if (!item) {
-    return res.status(404).json({ error: "Request not found." });
-  }
+    const item = db.prepare(`
+      SELECT requests.*,
+             books.filename,
+             books.title
+      FROM requests
+      JOIN books ON books.id = requests.book_id
+      WHERE requests.id = ?
+    `).get(req.params.id);
 
-  if (item.status !== "pending") {
-    return res.status(400).json({
-      error: "This request has already been processed."
+    if (!item) {
+      return res.status(404).json({
+        error: "Request not found."
+      });
+    }
+
+    if (item.status !== "pending") {
+      return res.status(400).json({
+        error: "This request has already been processed."
+      });
+    }
+
+    const token = crypto.randomBytes(32).toString("hex");
+
+    const update = db.prepare(`
+      UPDATE requests
+      SET status = 'approved',
+          token = ?
+      WHERE id = ? AND status = 'pending'
+    `).run(token, item.id);
+
+    if (!update.changes) {
+      return res.status(409).json({
+        error: "This request has already been processed."
+      });
+    }
+
+    const link =
+      `${req.protocol}://${req.get("host")}/download/${token}`;
+
+    const digits = item.phone.replace(/\D/g, "");
+
+    const whatsappUrl =
+      `https://wa.me/${digits}?text=` +
+      encodeURIComponent(
+        "Your payment has been approved for " +
+        item.title +
+        ". Download your notebook here: " +
+        link
+      );
+
+    res.json({
+      ok: true,
+      downloadUrl: link,
+      whatsappUrl
     });
   }
+);
 
-  const token = crypto.randomBytes(32).toString("hex");
+// REJECT PURCHASE
 
-  db.prepare(`
-    UPDATE requests
-    SET status = 'approved', token = ?
-    WHERE id = ? AND status = 'pending'
-  `).run(token, item.id);
+app.post(
+  "/api/admin/requests/:id/reject",
+  adminOnly,
+  (req, res) => {
+    if (!validId(req.params.id)) {
+      return res.status(400).json({
+        error: "Invalid request ID."
+      });
+    }
 
-  const link = `${req.protocol}://${req.get("host")}/download/${token}`;
-  const digits = item.phone.replace(/\D/g, "");
+    const info = db.prepare(`
+      UPDATE requests
+      SET status = 'rejected',
+          token = NULL
+      WHERE id = ? AND status = 'pending'
+    `).run(req.params.id);
 
-  res.json({
-    ok: true,
-    downloadUrl: link,
-    whatsappUrl: `https://wa.me/${digits}?text=${encodeURIComponent(
-      "Your payment has been approved for " +
-      item.title +
-      ". Download your notebook here: " +
-      link
-    )}`
-  });
-});
+    if (!info.changes) {
+      return res.status(404).json({
+        error: "Pending request not found."
+      });
+    }
 
-// Reject a purchase request.
-app.post("/api/admin/requests/:id/reject", adminOnly, (req, res) => {
-  if (!validId(req.params.id)) {
-    return res.status(400).json({ error: "Invalid request ID." });
+    res.json({ ok: true });
   }
+);
 
-  const info = db.prepare(`
-    UPDATE requests
-    SET status = 'rejected', token = NULL
-    WHERE id = ? AND status = 'pending'
-  `).run(req.params.id);
+// PAID DOWNLOAD
 
-  if (!info.changes) {
-    return res.status(404).json({
-      error: "Pending request not found."
-    });
-  }
-
-  res.json({ ok: true });
-});
-
-// Approved paid notebook download.
 app.get("/download/:token", (req, res) => {
   const item = db.prepare(`
-    SELECT requests.status, books.filename, books.title
+    SELECT requests.status,
+           books.filename,
+           books.title
     FROM requests
     JOIN books ON books.id = requests.book_id
     WHERE requests.token = ?
@@ -575,39 +797,55 @@ app.get("/download/:token", (req, res) => {
     );
   }
 
-  const filePath = path.join(BOOKS, path.basename(item.filename));
+  const filePath = path.join(
+    BOOKS,
+    path.basename(item.filename)
+  );
 
   if (!fs.existsSync(filePath)) {
-    return res.status(404).send("Notebook file is unavailable.");
+    return res.status(404).send(
+      "Notebook file is unavailable."
+    );
   }
 
-  res.download(filePath, `${item.title}.pdf`);
+  res.download(filePath, safeDownloadName(item.title));
 });
 
-// Free notebook download.
+// FREE DOWNLOAD
+
 app.get("/download/free/:id", (req, res) => {
   if (!validId(req.params.id)) {
     return res.status(400).send("Invalid notebook ID.");
   }
 
   const book = db.prepare(`
-    SELECT * FROM books WHERE id = ? AND price = 0
+    SELECT *
+    FROM books
+    WHERE id = ? AND price = 0
   `).get(req.params.id);
 
   if (!book) {
-    return res.status(404).send("Free notebook not found.");
+    return res.status(404).send(
+      "Free notebook not found."
+    );
   }
 
-  const filePath = path.join(BOOKS, path.basename(book.filename));
+  const filePath = path.join(
+    BOOKS,
+    path.basename(book.filename)
+  );
 
   if (!fs.existsSync(filePath)) {
-    return res.status(404).send("Notebook file is unavailable.");
+    return res.status(404).send(
+      "Notebook file is unavailable."
+    );
   }
 
-  res.download(filePath, `${book.title}.pdf`);
+  res.download(filePath, safeDownloadName(book.title));
 });
 
-// Admin dashboard statistics.
+// ADMIN DASHBOARD STATISTICS
+
 app.get("/api/admin/dashboard", adminOnly, (req, res) => {
   const now = Math.floor(Date.now() / 1000);
 
@@ -615,11 +853,23 @@ app.get("/api/admin/dashboard", adminOnly, (req, res) => {
     SELECT
       COUNT(*) AS totalVisitors,
       COALESCE(SUM(page_views), 0) AS totalPageViews,
-      SUM(CASE WHEN last_seen >= ? THEN 1 ELSE 0 END) AS onlineVisitors,
-      SUM(CASE WHEN date(first_seen, 'unixepoch') = date('now')
-        THEN 1 ELSE 0 END) AS todayVisitors,
-      SUM(CASE WHEN strftime('%Y-%m', first_seen, 'unixepoch') =
-        strftime('%Y-%m', 'now') THEN 1 ELSE 0 END) AS monthVisitors
+
+      SUM(
+        CASE WHEN last_seen >= ?
+        THEN 1 ELSE 0 END
+      ) AS onlineVisitors,
+
+      SUM(
+        CASE WHEN date(first_seen, 'unixepoch') = date('now')
+        THEN 1 ELSE 0 END
+      ) AS todayVisitors,
+
+      SUM(
+        CASE WHEN strftime('%Y-%m', first_seen, 'unixepoch') =
+          strftime('%Y-%m', 'now')
+        THEN 1 ELSE 0 END
+      ) AS monthVisitors
+
     FROM visitor_sessions
   `).get(now - 300);
 
@@ -630,70 +880,100 @@ app.get("/api/admin/dashboard", adminOnly, (req, res) => {
   const requestCounts = db.prepare(`
     SELECT
       COUNT(*) AS total,
-      SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending,
-      SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) AS approved,
-      SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected
+
+      SUM(CASE WHEN status = 'pending'
+        THEN 1 ELSE 0 END) AS pending,
+
+      SUM(CASE WHEN status = 'approved'
+        THEN 1 ELSE 0 END) AS approved,
+
+      SUM(CASE WHEN status = 'rejected'
+        THEN 1 ELSE 0 END) AS rejected
+
     FROM requests
   `).get();
 
-  const averageResponseTime = traffic.responseTimes.length
-    ? Math.round(
-        traffic.responseTimes.reduce((a, b) => a + b, 0) /
-        traffic.responseTimes.length
-      )
-    : 0;
+  const averageResponseTime =
+    traffic.responseTimes.length
+      ? Math.round(
+          traffic.responseTimes.reduce(
+            (a, b) => a + b, 0
+          ) / traffic.responseTimes.length
+        )
+      : 0;
 
-  const dbStatus = db.prepare("SELECT 1 AS ok").get();
+  const databaseCheck = db.prepare(
+    "SELECT 1 AS ok"
+  ).get();
 
+  const uptimeSeconds = Math.floor(process.uptime());
+
+  const days = Math.floor(uptimeSeconds / 86400);
+  const hours = Math.floor((uptimeSeconds % 86400) / 3600);
+  const minutes = Math.floor((uptimeSeconds % 3600) / 60);
+  const seconds = uptimeSeconds % 60;
+
+  const uptime =
+    `${days}d ${hours}h ${minutes}m ${seconds}s`;
+
+  // Flat fields match the admin.js dashboard.
   res.json({
-    visitors: {
-      totalVisitors: Number(visitors.totalVisitors || 0),
-      onlineVisitors: Number(visitors.onlineVisitors || 0),
-      todayVisitors: Number(visitors.todayVisitors || 0),
-      monthVisitors: Number(visitors.monthVisitors || 0),
-      totalPageViews: Number(visitors.totalPageViews || 0)
-    },
-    books: {
-      total: bookCount
-    },
-    requests: {
-      total: Number(requestCounts.total || 0),
-      pending: Number(requestCounts.pending || 0),
-      approved: Number(requestCounts.approved || 0),
-      rejected: Number(requestCounts.rejected || 0)
-    },
-    registeredUsers: {
-      available: false,
-      count: null,
-      message: "User registration has not been added yet."
-    },
-    server: {
-      status: "online",
-      uptimeSeconds: Math.floor(process.uptime()),
-      memoryUsage: process.memoryUsage(),
-      requestsPerMinute: traffic.requestTimes.length,
-      totalRequests: traffic.totalRequests,
-      incomingBytes: traffic.incomingBytes,
-      outgoingBytes: traffic.outgoingBytes,
-      averageResponseTimeMs: averageResponseTime,
-      database: dbStatus ? "connected" : "unavailable"
-    }
+    onlineVisitors: Number(visitors.onlineVisitors || 0),
+    totalVisitors: Number(visitors.totalVisitors || 0),
+    todayVisitors: Number(visitors.todayVisitors || 0),
+    monthlyVisitors: Number(visitors.monthVisitors || 0),
+    pageViews: Number(visitors.totalPageViews || 0),
+
+    totalBooks: Number(bookCount || 0),
+
+    totalRequests: Number(requestCounts.total || 0),
+    pendingRequests: Number(requestCounts.pending || 0),
+    approvedRequests: Number(requestCounts.approved || 0),
+    rejectedRequests: Number(requestCounts.rejected || 0),
+
+    registeredUsersAvailable: false,
+    registeredUsers: null,
+
+    uptime,
+    requestRate: traffic.requestTimes.length,
+    totalRequestsHandled: traffic.totalRequests,
+
+    incomingBytes: traffic.incomingBytes,
+    outgoingBytes: traffic.outgoingBytes,
+
+    averageResponseTime,
+    databaseStatus: databaseCheck
+      ? "Connected"
+      : "Unavailable",
+
+    serverStatus: "Online",
+
+    memoryUsage: process.memoryUsage()
   });
 });
 
-// General error handler.
+// ERROR HANDLER
+
 app.use((err, req, res, next) => {
   console.error("Server error:", err.message);
 
-  if (res.headersSent) return next(err);
+  if (res.headersSent) {
+    return next(err);
+  }
 
-  const status = err instanceof multer.MulterError ? 400 : 400;
+  const status = err instanceof multer.MulterError
+    ? 400
+    : 400;
 
   res.status(status).json({
     error: err.message || "Something went wrong."
   });
 });
 
+// START SERVER
+
 app.listen(PORT, () => {
-  console.log(`ICEMAN BOOK HUB running on port ${PORT}`);
+  console.log(
+    `ICEMAN BOOK HUB running on port ${PORT}`
+  );
 });
