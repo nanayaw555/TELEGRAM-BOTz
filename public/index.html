@@ -1,9 +1,121 @@
+
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ICEMAN BOOK HUB</title><link rel="stylesheet" href="/style.css"></head>
-<body><nav><a class="brand" href="/">❄ ICEMAN <span>BOOK HUB</span></a><a class="admin-link" href="/admin.html">Admin</a></nav>
-<header class="hero"><div class="hero-tag">YOUR KNOWLEDGE • YOUR NEXT LEVEL</div><h1>Read. Learn.<br><em>Level up.</em></h1><p>Explore useful notebooks, study materials and digital books. Download free titles instantly or request a paid book.</p><a class="cta" href="#library">Explore library <b>↗</b></a><div class="orb"></div></header>
-<main id="library"><div class="section-head"><div><small>THE COLLECTION</small><h2>Featured notebooks</h2></div><span id="count">Loading library…</span></div><div id="books" class="books"></div></main>
-<footer>© <span id="year"></span> ICEMAN BOOK HUB <span>Made for curious minds.</span></footer>
-<div id="modal" class="modal hidden"><div class="modal-card"><button class="x" onclick="closeModal()">×</button><small>PAID DOWNLOAD REQUEST</small><h2 id="modalTitle">Request a book</h2><p id="modalPrice"></p><form id="buyForm"><label>Your name</label><input name="name" required minlength="2" placeholder="Enter your name"><label>WhatsApp number</label><input name="phone" required placeholder="e.g. 0551234567"><button class="cta full">Send purchase request</button></form><p class="fine">After submitting, contact the admin on WhatsApp and complete payment. Your download is released after the admin confirms payment.</p></div></div>
-<script src="/app.js"></script></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080d18">
+  <meta name="description" content="Explore and download useful notebooks, study materials and digital books at ICEMAN BOOK HUB.">
+  <title>ICEMAN BOOK HUB | Read. Learn. Level up.</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+
+<body>
+  <nav>
+    <a class="brand" href="/">
+      ❄ ICEMAN <span>BOOK HUB</span>
+    </a>
+    <a class="admin-link" href="/admin.html">Admin</a>
+  </nav>
+
+  <header class="hero">
+    <div class="hero-tag">YOUR KNOWLEDGE • YOUR NEXT LEVEL</div>
+
+    <h1>
+      Read. Learn.<br>
+      <em>Level up.</em>
+    </h1>
+
+    <p>
+      Explore useful notebooks, study materials and digital books.
+      Download free titles instantly or request a paid book.
+    </p>
+
+    <a class="cta" href="#library">
+      Explore library <b>↗</b>
+    </a>
+
+    <div class="orb"></div>
+  </header>
+
+  <main id="library">
+    <div class="section-head">
+      <div>
+        <small>THE COLLECTION</small>
+        <h2>Featured notebooks</h2>
+      </div>
+      <span id="count" aria-live="polite">Loading library…</span>
+    </div>
+
+    <div id="books" class="books" aria-live="polite">
+      <p>Loading notebooks...</p>
+    </div>
+  </main>
+
+  <footer>
+    © <span id="year"></span> ICEMAN BOOK HUB
+    <span>Made for curious minds.</span>
+  </footer>
+
+  <!-- Paid notebook request modal -->
+  <div
+    id="modal"
+    class="modal hidden"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="modalTitle"
+  >
+    <div class="modal-card">
+      <button
+        class="x"
+        type="button"
+        onclick="closeModal()"
+        aria-label="Close request window"
+      >
+        ×
+      </button>
+
+      <small>PAID DOWNLOAD REQUEST</small>
+
+      <h2 id="modalTitle">Request a book</h2>
+      <p id="modalPrice"></p>
+
+      <form id="buyForm">
+        <label for="buyerName">Your name</label>
+        <input
+          id="buyerName"
+          name="name"
+          type="text"
+          required
+          minlength="2"
+          maxlength="100"
+          autocomplete="name"
+          placeholder="Enter your name"
+        >
+
+        <label for="buyerPhone">WhatsApp number</label>
+        <input
+          id="buyerPhone"
+          name="phone"
+          type="tel"
+          required
+          maxlength="20"
+          autocomplete="tel"
+          placeholder="e.g. 0551234567"
+        >
+
+        <button class="cta full" type="submit">
+          Send purchase request
+        </button>
+      </form>
+
+      <p class="fine">
+        After submitting, contact the admin on WhatsApp and complete
+        payment. Your download is released after the admin confirms payment.
+      </p>
+    </div>
+  </div>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>
