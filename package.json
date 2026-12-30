@@ -1,7 +1,7 @@
 
 {
   "name": "iceman-book-hub",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "description": "ICEMAN BOOK HUB - A book and notebook download platform with admin approval, visitor analytics and dashboard monitoring.",
   "main": "server.js",
@@ -10,7 +10,7 @@
     "dev": "node --watch server.js"
   },
   "engines": {
-    "node": ">=20"
+    "node": "22.x"
   },
   "dependencies": {
     "better-sqlite3": "^11.8.1",
