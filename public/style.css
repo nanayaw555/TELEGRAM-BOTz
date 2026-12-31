@@ -645,13 +645,6 @@ main#library {
   box-shadow: 0 0 20px rgba(128,234,255,.3);
 }
 
-.empty {
-  color: var(--muted);
-  padding: 30px;
-  border: 1px dashed var(--line);
-  border-radius: 12px;
-}
-
 /* HACKER BOOK SHOWCASE */
 
 .hacker-showcase {
@@ -964,6 +957,124 @@ input[type="file"]::file-selector-button {
   color: #ff9eaa;
 }
 
+/* SECURITY MONITORING */
+
+#securityPanel {
+  position: relative;
+  overflow: hidden;
+  border-color: rgba(53,255,154,.3);
+  background:
+    radial-gradient(
+      ellipse at top right,
+      rgba(0,150,255,.09),
+      transparent 48%
+    ),
+    rgba(8,18,29,.98);
+}
+
+#securityPanel > h3:first-child {
+  color: var(--ice);
+  font-size: 21px;
+}
+
+#securityPanel h3 {
+  margin-top: 25px;
+}
+
+#securityPanel .upload-grid {
+  gap: 12px;
+  margin: 20px 0;
+}
+
+#securityPanel .admin-book {
+  background: rgba(3,12,20,.55);
+  border: 1px solid rgba(80,220,255,.13);
+  border-radius: 9px;
+  padding: 17px;
+  margin: 0;
+  min-height: 100px;
+  transition: border-color .25s, background .25s;
+}
+
+#securityPanel .admin-book:hover {
+  border-color: rgba(53,255,154,.4);
+  background: rgba(10,28,39,.8);
+}
+
+#securityPanel .admin-book b {
+  color: #d8f7ff;
+  font-size: 13px;
+}
+
+#securityPanel .admin-book h2 {
+  color: var(--green);
+  font: 700 28px 'Space Grotesk';
+  margin: 12px 0 5px;
+  text-shadow: 0 0 14px rgba(53,255,154,.2);
+}
+
+#securityPanel .admin-book p {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+#securityPanel code {
+  display: inline-block;
+  max-width: 100%;
+  padding: 5px 7px;
+  margin-top: 4px;
+  background: rgba(0,0,0,.4);
+  color: var(--ice);
+  border: 1px solid rgba(128,234,255,.15);
+  border-radius: 5px;
+  font: 11px var(--terminal);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+#securityPanel #lastAttackAt {
+  color: var(--ice);
+  font: 12px var(--terminal);
+}
+
+#securityEventsList,
+#securitySourcesList {
+  margin-top: 12px;
+}
+
+#securityEventsList .admin-book,
+#securitySourcesList .admin-book {
+  display: block;
+  margin-bottom: 10px;
+  border-left: 3px solid var(--ice);
+  background: rgba(3,12,20,.65);
+}
+
+#securityEventsList .admin-book b {
+  color: var(--ice);
+}
+
+#securitySourcesList .admin-book {
+  border-left-color: var(--green);
+}
+
+#securitySourcesList .admin-book b {
+  color: var(--green);
+}
+
+#securityPanel #refreshSecurity {
+  margin-top: 15px;
+  min-height: 40px;
+}
+
+#securityPanel #refreshSecurity:disabled {
+  opacity: .55;
+}
+
+#securityPanel .hint {
+  line-height: 1.7;
+}
+
 /* GLOBAL BUTTONS */
 
 button {
@@ -1094,6 +1205,18 @@ select:focus-visible {
     display: block;
     margin-top: 8px;
   }
+
+  #securityPanel .upload-grid {
+    grid-template-columns: 1fr;
+  }
+
+  #securityPanel .admin-book {
+    width: 100%;
+  }
+
+  #securityPanel code {
+    font-size: 10px;
+  }
 }
 
 /* SMALL PHONE SCREENS */
@@ -1112,6 +1235,10 @@ select:focus-visible {
   .modal-card,
   .panel {
     padding: 18px;
+  }
+
+  #securityPanel .admin-book {
+    padding: 13px;
   }
 }
 
