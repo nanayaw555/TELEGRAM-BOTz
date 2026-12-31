@@ -4,6 +4,7 @@ let selectedBook = null;
 let books = [];
 let heartbeatTimer = null;
 let heartbeatBusy = false;
+let purchaseBusy = false;
 
 const $ = selector => document.querySelector(selector);
 
@@ -59,7 +60,6 @@ async function sendHeartbeat() {
       body: "{}"
     });
   } catch (error) {
-    // Keep the website working if a heartbeat temporarily fails.
     console.warn("Visitor heartbeat unavailable.");
   } finally {
     heartbeatBusy = false;
@@ -67,11 +67,9 @@ async function sendHeartbeat() {
 }
 
 function startHeartbeat() {
-  sendHeartbeat();
+  if (heartbeatTimer) return;
 
-  if (heartbeatTimer) {
-    clearInterval(heartbeatTimer);
-  }
+  sendHeartbeat();
 
   heartbeatTimer = setInterval(sendHeartbeat, 30000);
 
@@ -125,6 +123,7 @@ function renderBooks() {
   }
 
   container.innerHTML = books.map(book => {
+    const id = Number(book.id);
     const price = Number(book.price) || 0;
     const hasCover = Boolean(book.cover);
 
@@ -145,7 +144,7 @@ function renderBooks() {
           class="cta full"
           type="button"
           data-action="buy"
-          data-id="${Number(book.id)}"
+          data-id="${id}"
         >
           Request this book ↗
         </button>
@@ -153,7 +152,7 @@ function renderBooks() {
       : `
         <a
           class="cta full"
-          href="/download/free/${Number(book.id)}"
+          href="/download/free/${id}"
         >
           Download free ↓
         </a>
@@ -193,44 +192,66 @@ function buy(id) {
     return;
   }
 
+  const modal = $("#modal");
+  const title = $("#modalTitle");
+  const price = $("#modalPrice");
+  const name = $("#buyerName");
+
+  if (!modal || !title || !price || !name) {
+    alert("The purchase window could not be opened.");
+    return;
+  }
+
   selectedBook = Number(book.id);
 
-  $("#modalTitle").textContent = book.title;
+  title.textContent = book.title;
+  price.textContent = `Price: ${currency(book.price)}`;
 
-  $("#modalPrice").textContent =
-    `Price: ${currency(book.price)}`;
+  modal.classList.remove("hidden");
 
-  $("#modal").classList.remove("hidden");
-
-  $("#buyerName").focus();
+  name.focus();
 }
 
 // CLOSE PURCHASE MODAL
 
 function closeModal() {
-  $("#modal").classList.add("hidden");
+  const modal = $("#modal");
+
+  if (modal) {
+    modal.classList.add("hidden");
+  }
+
   selectedBook = null;
+  purchaseBusy = false;
 }
 
 window.closeModal = closeModal;
 
 // BOOK BUTTON EVENT HANDLING
 
-$("#books").addEventListener("click", event => {
-  const button = event.target.closest('[data-action="buy"]');
+const booksContainer = $("#books");
 
-  if (!button) return;
+if (booksContainer) {
+  booksContainer.addEventListener("click", event => {
+    const button = event.target.closest('[data-action="buy"]');
 
-  buy(button.dataset.id);
-});
+    if (!button) return;
+
+    buy(button.dataset.id);
+  });
+}
 
 // CLOSE MODAL WHEN CLICKING OUTSIDE
 
-$("#modal").addEventListener("click", event => {
-  if (event.target.id === "modal") {
-    closeModal();
-  }
-});
+const modal = $("#modal");
+
+if (modal) {
+  modal.addEventListener("click", event => {
+    if (event.target.id === "modal") {
+      closeModal();
+    }
+  });
+}
 
 // ESCAPE KEY
 
@@ -242,92 +263,108 @@ document.addEventListener("keydown", event => {
 
 // SUBMIT PAID PURCHASE REQUEST
 
-$("#buyForm").addEventListener("submit", async event => {
-  event.preventDefault();
+const buyForm = $("#buyForm");
 
-  if (!selectedBook) {
-    alert("Please select a notebook first.");
-    return;
-  }
+if (buyForm) {
+  buyForm.addEventListener("submit", async event => {
+    event.preventDefault();
 
-  const form = event.target;
-  const button = form.querySelector('button[type="submit"]');
+    if (purchaseBusy) return;
 
-  const originalText = button.textContent;
-
-  button.disabled = true;
-  button.textContent = "Sending request...";
-
-  try {
-    const data = Object.fromEntries(new FormData(form));
-
-    const result = await api("/api/requests", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        name: data.name,
-        phone: data.phone,
-        bookId: selectedBook
-      })
-    });
-
-    const requestedBook = books.find(
-      book => Number(book.id) === selectedBook
-    );
-
-    const bookTitle = requestedBook?.title || "your notebook";
-
-    closeModal();
-    form.reset();
-
-    const number = String(config.whatsapp || "")
-      .replace(/\D/g, "");
-
-    if (number) {
-      const message =
-        `Hello, I submitted a purchase request for ${bookTitle}. ` +
-        `My request number is ${result.requestId}.`;
-
-      window.open(
-        `https://wa.me/${number}?text=${encodeURIComponent(message)}`,
-        "_blank",
-        "noopener,noreferrer"
-      );
+    if (!selectedBook) {
+      alert("Please select a notebook first.");
+      return;
     }
 
-    alert(
-      `${result.message} Request #${result.requestId}`
-    );
+    const form = event.target;
+    const button = form.querySelector('button[type="submit"]');
 
-  } catch (error) {
-    alert(error.message || "Could not submit your request.");
-  } finally {
-    button.disabled = false;
-    button.textContent = originalText;
-  }
-});
+    if (!button) return;
+
+    const originalText = button.textContent;
+
+    purchaseBusy = true;
+    button.disabled = true;
+    button.textContent = "Sending request...";
+
+    try {
+      const data = Object.fromEntries(new FormData(form));
+
+      const result = await api("/api/requests", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          name: data.name,
+          phone: data.phone,
+          bookId: selectedBook
+        })
+      });
+
+      const requestedBook = books.find(
+        book => Number(book.id) === selectedBook
+      );
+
+      const bookTitle = requestedBook?.title || "your notebook";
+
+      const number = String(config.whatsapp || "")
+        .replace(/\D/g, "");
+
+      closeModal();
+      form.reset();
+
+      if (number) {
+        const message =
+          `Hello, I submitted a purchase request for ${bookTitle}. ` +
+          `My request number is ${result.requestId}.`;
+
+        window.open(
+          `https://wa.me/${number}?text=${encodeURIComponent(message)}`,
+          "_blank",
+          "noopener,noreferrer"
+        );
+      }
+
+      alert(
+        `${result.message} Request #${result.requestId}`
+      );
+
+    } catch (error) {
+      alert(error.message || "Could not submit your request.");
+    } finally {
+      purchaseBusy = false;
+      button.disabled = false;
+      button.textContent = originalText;
+    }
+  });
+}
 
 // INITIAL PAGE LOADING
 
-$("#books").innerHTML = `
-  <div class="empty">
-    ❄ Loading ICEMAN BOOK HUB library...
-  </div>
-`;
+if ($("#books")) {
+  $("#books").innerHTML = `
+    <div class="empty">
+      ❄ Loading ICEMAN BOOK HUB library...
+    </div>
+  `;
+}
 
 startHeartbeat();
 
 load().catch(error => {
   console.error("Library loading error:", error);
 
-  $("#count").textContent = "Library unavailable";
+  if ($("#count")) {
+    $("#count").textContent = "Library unavailable";
+  }
 
-  $("#books").innerHTML = `
-    <div class="empty">
-      Could not load the library.
-      Please refresh the page or try again later.
-    </div>
-  `;
+  if ($("#books")) {
+    $("#books").innerHTML = `
+      <div class="empty">
+        Could not load the library.
+        Please refresh the page or try again later.
+      </div>
+    `;
+  }
 });
