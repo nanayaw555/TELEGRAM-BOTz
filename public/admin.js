@@ -13,10 +13,12 @@ const safe = value =>
 const api = async (url, options = {}) => {
   const response = await fetch(url, {
     credentials: "same-origin",
+    cache: "no-store",
     ...options
   });
 
   let data = {};
+
   try {
     data = await response.json();
   } catch {
@@ -24,59 +26,238 @@ const api = async (url, options = {}) => {
   }
 
   if (!response.ok) {
-    throw new Error(data.error || `Request failed (${response.status})`);
+    throw new Error(
+      data.error || `Request failed (${response.status})`
+    );
   }
 
   return data;
 };
 
+let dashboardTimer = null;
+let refreshing = false;
+
+function setText(selector, value) {
+  const element = $(selector);
+  if (element) element.textContent = value;
+}
+
+function setHTML(selector, value) {
+  const element = $(selector);
+  if (element) element.innerHTML = value;
+}
+
+function formatBytes(bytes) {
+  const value = Number(bytes) || 0;
+
+  if (value < 1024) return `${value} B`;
+  if (value < 1024 * 1024) {
+    return `${(value / 1024).toFixed(2)} KB`;
+  }
+
+  if (value < 1024 * 1024 * 1024) {
+    return `${(value / (1024 * 1024)).toFixed(2)} MB`;
+  }
+
+  return `${(value / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+// UPDATE DASHBOARD STATISTICS
+
+async function updateDashboard() {
+  const data = await api("/api/admin/dashboard");
+
+  const stats = {
+    onlineVisitors: data.onlineVisitors ?? 0,
+    offlineVisitors: data.offlineVisitors ?? 0,
+    totalVisitors: data.totalVisitors ?? 0,
+    todayVisitors: data.todayVisitors ?? 0,
+    monthlyVisitors: data.monthlyVisitors ?? 0,
+    pageViews: data.pageViews ?? 0,
+    totalBooks: data.totalBooks ?? 0,
+    totalRequests: data.totalRequests ?? 0,
+    pendingRequests: data.pendingRequests ?? 0,
+    approvedRequests: data.approvedRequests ?? 0,
+    rejectedRequests: data.rejectedRequests ?? 0,
+    requestRate: data.requestRate ?? 0,
+    totalRequestsHandled: data.totalRequestsHandled ?? 0,
+    incomingBytes: data.incomingBytes ?? 0,
+    outgoingBytes: data.outgoingBytes ?? 0,
+    averageResponseTime: data.averageResponseTime ?? 0
+  };
+
+  // Update existing dashboard elements when present.
+
+  const selectors = {
+    onlineVisitors: "#onlineVisitors",
+    offlineVisitors: "#offlineVisitors",
+    totalVisitors: "#totalVisitors",
+    todayVisitors: "#todayVisitors",
+    monthlyVisitors: "#monthlyVisitors",
+    pageViews: "#pageViews",
+    totalBooks: "#totalBooks",
+    totalRequests: "#totalRequests",
+    pendingRequests: "#pendingRequests",
+    approvedRequests: "#approvedRequests",
+    rejectedRequests: "#rejectedRequests",
+    requestRate: "#requestRate",
+    totalRequestsHandled: "#totalRequestsHandled",
+    averageResponseTime: "#averageResponseTime"
+  };
+
+  Object.entries(selectors).forEach(([key, selector]) => {
+    setText(selector, stats[key]);
+  });
+
+  setText("#incomingBytes", formatBytes(stats.incomingBytes));
+  setText("#outgoingBytes", formatBytes(stats.outgoingBytes));
+
+  setText("#uptime", data.uptime || "Unavailable");
+  setText("#databaseStatus", data.databaseStatus || "Unknown");
+  setText("#serverStatus", data.serverStatus || "Unknown");
+
+  const memory = data.memoryUsage || {};
+
+  setText(
+    "#memoryUsage",
+    formatBytes(memory.heapUsed || 0)
+  );
+
+  setText(
+    "#totalMemory",
+    formatBytes(memory.heapTotal || 0)
+  );
+
+  setText(
+    "#dashboardUpdated",
+    "Last updated: " + new Date().toLocaleTimeString()
+  );
+
+  // Support existing alternative IDs.
+
+  setText("#onlineCount", stats.onlineVisitors);
+  setText("#offlineCount", stats.offlineVisitors);
+  setText("#visitorCount", stats.totalVisitors);
+
+  return data;
+}
+
+// LOAD BOOKS AND PURCHASE REQUESTS
+
 async function refresh() {
-  const [requests, books] = await Promise.all([
-    api("/api/admin/requests"),
-    api("/api/books")
-  ]);
+  if (refreshing) return;
 
-  $("#requests").innerHTML = requests.length
-    ? requests.map(item => `
-      <div class="request">
-        <div>
-          <b>${safe(item.book_title)}</b>
-          <p>${safe(item.buyer_name)} · ${safe(item.phone)} · ${safe(item.price)} GHS</p>
-          <span class="status">${safe(item.status)}</span>
-        </div>
-        ${item.status === "pending" ? `
-          <div class="actions">
-            <button class="approve" onclick="approve(${Number(item.id)})">Already paid ✓</button>
-            <button class="reject" onclick="rejectReq(${Number(item.id)})">Reject</button>
+  refreshing = true;
+
+  try {
+    const [requests, books] = await Promise.all([
+      api("/api/admin/requests"),
+      api("/api/admin/books")
+    ]);
+
+    setHTML(
+      "#requests",
+      requests.length
+        ? requests.map(item => `
+          <div class="request">
+            <div>
+              <b>${safe(item.book_title)}</b>
+              <p>
+                ${safe(item.buyer_name)}
+                · ${safe(item.phone)}
+                · ${safe(item.price)} GHS
+              </p>
+              <span class="status">${safe(item.status)}</span>
+            </div>
+
+            ${item.status === "pending" ? `
+              <div class="actions">
+                <button
+                  class="approve"
+                  onclick="approve(${Number(item.id)})"
+                >
+                  Already paid ✓
+                </button>
+
+                <button
+                  class="reject"
+                  onclick="rejectReq(${Number(item.id)})"
+                >
+                  Reject
+                </button>
+              </div>
+            ` : ""}
           </div>
-        ` : ""}
-      </div>
-    `).join("")
-    : '<p class="hint">No purchase requests yet.</p>';
+        `).join("")
+        : '<p class="hint">No purchase requests yet.</p>'
+    );
 
-  $("#adminBooks").innerHTML = books.length
-    ? books.map(book => `
-      <div class="admin-book">
-        <div>
-          <b>${safe(book.title)}</b>
-          <p>${Number(book.price) > 0 ? safe(book.price) + " GHS" : "Free"} · ${safe(String(book.description || "").slice(0, 100))}</p>
-        </div>
-        <button class="reject" onclick="removeBook(${Number(book.id)})">Delete</button>
-      </div>
-    `).join("")
-    : '<p class="hint">No published notebooks.</p>';
+    setHTML(
+      "#adminBooks",
+      books.length
+        ? books.map(book => `
+          <div class="admin-book">
+            <div>
+              <b>${safe(book.title)}</b>
+              <p>
+                ${Number(book.price) > 0
+                  ? safe(book.price) + " GHS"
+                  : "Free"}
+                ·
+                ${safe(String(book.description || "").slice(0, 100))}
+              </p>
+            </div>
+
+            <button
+              class="reject"
+              onclick="removeBook(${Number(book.id)})"
+            >
+              Delete
+            </button>
+          </div>
+        `).join("")
+        : '<p class="hint">No published notebooks.</p>'
+    );
+
+  } finally {
+    refreshing = false;
+  }
+}
+
+// COMPLETE DASHBOARD REFRESH
+
+async function fullRefresh() {
+  await Promise.all([
+    updateDashboard(),
+    refresh()
+  ]);
 }
 
 async function showDash() {
-  $("#loginPanel").classList.add("hidden");
-  $("#dashboard").classList.remove("hidden");
+  $("#loginPanel")?.classList.add("hidden");
+  $("#dashboard")?.classList.remove("hidden");
 
   try {
-    await refresh();
+    await fullRefresh();
+
+    if (dashboardTimer) {
+      clearInterval(dashboardTimer);
+    }
+
+    dashboardTimer = setInterval(async () => {
+      try {
+        await fullRefresh();
+      } catch (error) {
+        console.error("Automatic dashboard refresh failed:", error);
+      }
+    }, 10000);
+
   } catch (error) {
     alert("Dashboard loading error: " + error.message);
   }
 }
+
+// APPROVE PURCHASE
 
 async function approve(id) {
   try {
@@ -84,17 +265,20 @@ async function approve(id) {
       method: "POST"
     });
 
-    alert("Request approved. If WhatsApp does not open automatically, use the returned link.");
+    alert("Request approved successfully.");
+
+    await fullRefresh();
 
     if (data.whatsappUrl) {
-      location.href = data.whatsappUrl;
+      window.open(data.whatsappUrl, "_blank", "noopener,noreferrer");
     }
 
-    await refresh();
   } catch (error) {
-    alert(error.message);
+    alert("Approval failed: " + error.message);
   }
 }
+
+// REJECT PURCHASE
 
 async function rejectReq(id) {
   if (!confirm("Reject this purchase request?")) return;
@@ -103,29 +287,42 @@ async function rejectReq(id) {
     await api(`/api/admin/requests/${id}/reject`, {
       method: "POST"
     });
-    await refresh();
+
+    await fullRefresh();
+
   } catch (error) {
-    alert(error.message);
+    alert("Rejection failed: " + error.message);
   }
 }
 
+// DELETE BOOK
+
 async function removeBook(id) {
-  if (!confirm("Delete this notebook?")) return;
+  if (!confirm("Delete this notebook permanently?")) return;
 
   try {
     await api(`/api/admin/books/${id}`, {
       method: "DELETE"
     });
-    await refresh();
+
+    await fullRefresh();
+
+    alert("Notebook deleted successfully.");
+
   } catch (error) {
-    alert(error.message);
+    alert("Delete failed: " + error.message);
   }
 }
 
-$("#loginForm").addEventListener("submit", async event => {
+// ADMIN LOGIN
+
+$("#loginForm")?.addEventListener("submit", async event => {
   event.preventDefault();
 
-  const button = event.target.querySelector('button[type="submit"], button');
+  const button = event.target.querySelector(
+    'button[type="submit"], button'
+  );
+
   const oldText = button.textContent;
 
   button.disabled = true;
@@ -134,51 +331,92 @@ $("#loginForm").addEventListener("submit", async event => {
   try {
     await api("/api/admin/login", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json"
+      },
       body: JSON.stringify({
         pin: new FormData(event.target).get("pin")
       })
     });
 
     await showDash();
+
   } catch (error) {
-    alert(error.message);
+    alert("Login failed: " + error.message);
+
   } finally {
     button.disabled = false;
     button.textContent = oldText;
   }
 });
 
-$("#uploadForm").addEventListener("submit", async event => {
+// UPLOAD NOTEBOOK
+
+$("#uploadForm")?.addEventListener("submit", async event => {
   event.preventDefault();
 
   const form = event.target;
   const button = form.querySelector("button");
   const message = $("#uploadMsg");
+
   const oldText = button.textContent;
 
-  const bookFile = form.querySelector('[name="book"]').files[0];
-  const coverFile = form.querySelector('[name="cover"]').files[0];
+  const bookFile = form.querySelector('[name="book"]')?.files[0];
+  const coverFile = form.querySelector('[name="cover"]')?.files[0];
+
   const title = form.querySelector('[name="title"]').value.trim();
-  const description = form.querySelector('[name="description"]').value.trim();
-  const price = Number(form.querySelector('[name="price"]').value);
+
+  const description = form.querySelector(
+    '[name="description"]'
+  ).value.trim();
+
+  const price = Number(
+    form.querySelector('[name="price"]').value || 0
+  );
 
   message.textContent = "";
 
   if (!title || !description || !bookFile) {
-    message.textContent = "Please enter the notebook details and select a PDF.";
+    message.textContent =
+      "Please enter the notebook details and select a PDF.";
     return;
   }
 
-  if (bookFile.type !== "application/pdf" &&
-      !bookFile.name.toLowerCase().endsWith(".pdf")) {
+  if (
+    !bookFile.name.toLowerCase().endsWith(".pdf") ||
+    (
+      bookFile.type &&
+      bookFile.type !== "application/pdf"
+    )
+  ) {
     message.textContent = "The notebook file must be a PDF.";
     return;
   }
 
-  if (coverFile && !coverFile.type.startsWith("image/")) {
-    message.textContent = "Please select a valid cover image.";
+  if (bookFile.size > 25 * 1024 * 1024) {
+    message.textContent =
+      "The PDF is too large. Maximum size is 25 MB.";
     return;
+  }
+
+  if (coverFile) {
+    const allowedTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp"
+    ];
+
+    if (!allowedTypes.includes(coverFile.type)) {
+      message.textContent =
+        "Cover must be JPG, PNG or WEBP.";
+      return;
+    }
+
+    if (coverFile.size > 25 * 1024 * 1024) {
+      message.textContent =
+        "The cover image is too large.";
+      return;
+    }
   }
 
   if (!Number.isFinite(price) || price < 0) {
@@ -188,44 +426,67 @@ $("#uploadForm").addEventListener("submit", async event => {
 
   button.disabled = true;
   button.textContent = "Publishing...";
-  message.textContent = "Uploading your notebook. Please wait...";
+
+  message.textContent =
+    "Uploading your notebook. Please wait...";
 
   try {
-    await api("/api/admin/books", {
+    const result = await api("/api/admin/books", {
       method: "POST",
       body: new FormData(form)
     });
 
-    message.textContent = "Notebook published successfully!";
+    message.textContent =
+      `Published successfully! Book ID: ${result.id}`;
+
     form.reset();
 
-    try {
-      await refresh();
-    } catch (refreshError) {
-      message.textContent =
-        "Notebook uploaded, but the dashboard list could not refresh. Reload the page.";
-    }
+    await fullRefresh();
+
   } catch (error) {
-    message.textContent = "Upload failed: " + error.message;
+    message.textContent =
+      "Publishing failed: " + error.message;
+
   } finally {
     button.disabled = false;
     button.textContent = oldText;
   }
 });
 
-$("#logout").addEventListener("click", async () => {
+// LOGOUT
+
+$("#logout")?.addEventListener("click", async () => {
+  if (dashboardTimer) {
+    clearInterval(dashboardTimer);
+    dashboardTimer = null;
+  }
+
   try {
-    await api("/api/admin/logout", { method: "POST" });
+    await api("/api/admin/logout", {
+      method: "POST"
+    });
+
     location.reload();
+
   } catch (error) {
-    alert(error.message);
+    alert("Logout failed: " + error.message);
   }
 });
 
+// CHECK ADMIN SESSION
+
 api("/api/admin/session")
   .then(data => {
-    if (data.loggedIn) showDash();
+    if (data.loggedIn) {
+      showDash();
+    }
   })
   .catch(error => {
     console.error("Session check failed:", error);
   });
+
+// MAKE FUNCTIONS AVAILABLE TO HTML BUTTONS
+
+window.approve = approve;
+window.rejectReq = rejectReq;
+window.removeBook = removeBook;
