@@ -36,6 +36,7 @@ const api = async (url, options = {}) => {
 
 let dashboardTimer = null;
 let refreshing = false;
+let securityRefreshing = false;
 
 function setText(selector, value) {
   const element = $(selector);
@@ -51,6 +52,7 @@ function formatBytes(bytes) {
   const value = Number(bytes) || 0;
 
   if (value < 1024) return `${value} B`;
+
   if (value < 1024 * 1024) {
     return `${(value / 1024).toFixed(2)} KB`;
   }
@@ -60,6 +62,27 @@ function formatBytes(bytes) {
   }
 
   return `${(value / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+function formatDate(value) {
+  if (!value) return "Unknown";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return String(value);
+  }
+
+  return date.toLocaleString();
+}
+
+function formatEventType(type) {
+  const labels = {
+    suspicious_traffic: "Suspicious traffic spike",
+    rate_limit: "Rate-limit event"
+  };
+
+  return labels[type] || String(type || "Security event");
 }
 
 // UPDATE DASHBOARD STATISTICS
@@ -85,8 +108,6 @@ async function updateDashboard() {
     outgoingBytes: data.outgoingBytes ?? 0,
     averageResponseTime: data.averageResponseTime ?? 0
   };
-
-  // Update existing dashboard elements when present.
 
   const selectors = {
     onlineVisitors: "#onlineVisitors",
@@ -133,13 +154,163 @@ async function updateDashboard() {
     "Last updated: " + new Date().toLocaleTimeString()
   );
 
-  // Support existing alternative IDs.
+  // Support alternative dashboard IDs.
 
   setText("#onlineCount", stats.onlineVisitors);
   setText("#offlineCount", stats.offlineVisitors);
   setText("#visitorCount", stats.totalVisitors);
 
   return data;
+}
+
+// SECURITY MONITORING
+
+async function updateSecurity() {
+  if (securityRefreshing) return;
+
+  securityRefreshing = true;
+
+  try {
+    const data = await api("/api/admin/security");
+
+    setText(
+      "#suspiciousRequests",
+      data.suspiciousRequests ?? 0
+    );
+
+    setText(
+      "#blockedRequests",
+      data.blockedRequests ?? 0
+    );
+
+    setText(
+      "#securityEvents",
+      data.totalEvents ?? 0
+    );
+
+    setText(
+      "#trackedSources",
+      data.trackedSources ?? 0
+    );
+
+    setText(
+      "#lastAttackAt",
+      data.lastAttackAt
+        ? formatDate(data.lastAttackAt)
+        : "No suspicious activity recorded."
+    );
+
+    renderSecurityEvents(data.events || []);
+    renderSecuritySources(data.activeSources || []);
+
+  } catch (error) {
+    console.error("Security monitoring error:", error);
+
+    setHTML(
+      "#securityEventsList",
+      `<p class="hint">Unable to load security events: ${safe(error.message)}</p>`
+    );
+
+    setHTML(
+      "#securitySourcesList",
+      '<p class="hint">Traffic source information is currently unavailable.</p>'
+    );
+
+  } finally {
+    securityRefreshing = false;
+  }
+}
+
+// DISPLAY SECURITY EVENTS
+
+function renderSecurityEvents(events) {
+  if (!Array.isArray(events) || events.length === 0) {
+    setHTML(
+      "#securityEventsList",
+      '<p class="hint">No security events have been recorded.</p>'
+    );
+
+    return;
+  }
+
+  setHTML(
+    "#securityEventsList",
+    events.map(event => {
+      const eventType = formatEventType(event.event_type);
+
+      return `
+        <div class="admin-book">
+          <div>
+            <b>${safe(eventType)}</b>
+
+            <p>
+              Requests recorded:
+              ${safe(event.request_count ?? 0)}
+            </p>
+
+            <p>
+              Route:
+              ${safe(event.route || "Not specified")}
+            </p>
+
+            <p>
+              Source identifier:
+              <code>${safe(event.ip_hash || "Unavailable")}</code>
+            </p>
+
+            <p class="hint">
+              Detected: ${safe(formatDate(event.detected_at))}
+            </p>
+          </div>
+        </div>
+      `;
+    }).join("")
+  );
+}
+
+// DISPLAY TRACKED TRAFFIC SOURCES
+
+function renderSecuritySources(sources) {
+  if (!Array.isArray(sources) || sources.length === 0) {
+    setHTML(
+      "#securitySourcesList",
+      '<p class="hint">No traffic sources are currently being tracked.</p>'
+    );
+
+    return;
+  }
+
+  setHTML(
+    "#securitySourcesList",
+    sources.map(source => `
+      <div class="admin-book">
+        <div>
+          <b>
+            ${source.suspicious
+              ? "Suspicious traffic pattern"
+              : "Tracked traffic source"}
+          </b>
+
+          <p>
+            Identifier:
+            <code>${safe(source.identifier || "Unavailable")}</code>
+          </p>
+
+          <p>
+            Recorded requests:
+            ${safe(source.requests ?? 0)}
+          </p>
+
+          <p>
+            Status:
+            ${source.suspicious
+              ? "Flagged for unusual activity"
+              : "No unusual activity flagged"}
+          </p>
+        </div>
+      </div>
+    `).join("")
+  );
 }
 
 // LOAD BOOKS AND PURCHASE REQUESTS
@@ -162,11 +333,13 @@ async function refresh() {
           <div class="request">
             <div>
               <b>${safe(item.book_title)}</b>
+
               <p>
                 ${safe(item.buyer_name)}
                 · ${safe(item.phone)}
                 · ${safe(item.price)} GHS
               </p>
+
               <span class="status">${safe(item.status)}</span>
             </div>
 
@@ -199,6 +372,7 @@ async function refresh() {
           <div class="admin-book">
             <div>
               <b>${safe(book.title)}</b>
+
               <p>
                 ${Number(book.price) > 0
                   ? safe(book.price) + " GHS"
@@ -227,35 +401,73 @@ async function refresh() {
 // COMPLETE DASHBOARD REFRESH
 
 async function fullRefresh() {
-  await Promise.all([
+  const results = await Promise.allSettled([
     updateDashboard(),
-    refresh()
+    refresh(),
+    updateSecurity()
   ]);
+
+  results.forEach((result, index) => {
+    if (result.status === "rejected") {
+      const names = [
+        "Dashboard statistics",
+        "Books and purchase requests",
+        "Security monitoring"
+      ];
+
+      console.error(
+        `${names[index]} refresh failed:`,
+        result.reason
+      );
+    }
+  });
 }
+
+// SHOW DASHBOARD
 
 async function showDash() {
   $("#loginPanel")?.classList.add("hidden");
   $("#dashboard")?.classList.remove("hidden");
 
+  await fullRefresh();
+
+  if (dashboardTimer) {
+    clearInterval(dashboardTimer);
+  }
+
+  dashboardTimer = setInterval(() => {
+    fullRefresh().catch(error => {
+      console.error("Automatic dashboard refresh failed:", error);
+    });
+  }, 10000);
+}
+
+// MANUAL SECURITY REFRESH
+
+$("#refreshSecurity")?.addEventListener("click", async event => {
+  const button = event.currentTarget;
+  const oldText = button.textContent;
+
+  button.disabled = true;
+  button.textContent = "Refreshing...";
+
+  try {
+    await updateSecurity();
+  } finally {
+    button.disabled = false;
+    button.textContent = oldText;
+  }
+});
+
+// MANUAL DASHBOARD REFRESH
+
+$("#refreshDashboard")?.addEventListener("click", async () => {
   try {
     await fullRefresh();
-
-    if (dashboardTimer) {
-      clearInterval(dashboardTimer);
-    }
-
-    dashboardTimer = setInterval(async () => {
-      try {
-        await fullRefresh();
-      } catch (error) {
-        console.error("Automatic dashboard refresh failed:", error);
-      }
-    }, 10000);
-
   } catch (error) {
-    alert("Dashboard loading error: " + error.message);
+    console.error("Manual refresh failed:", error);
   }
-}
+});
 
 // APPROVE PURCHASE
 
@@ -270,7 +482,11 @@ async function approve(id) {
     await fullRefresh();
 
     if (data.whatsappUrl) {
-      window.open(data.whatsappUrl, "_blank", "noopener,noreferrer");
+      window.open(
+        data.whatsappUrl,
+        "_blank",
+        "noopener,noreferrer"
+      );
     }
 
   } catch (error) {
@@ -379,6 +595,7 @@ $("#uploadForm")?.addEventListener("submit", async event => {
   if (!title || !description || !bookFile) {
     message.textContent =
       "Please enter the notebook details and select a PDF.";
+
     return;
   }
 
@@ -396,6 +613,7 @@ $("#uploadForm")?.addEventListener("submit", async event => {
   if (bookFile.size > 25 * 1024 * 1024) {
     message.textContent =
       "The PDF is too large. Maximum size is 25 MB.";
+
     return;
   }
 
@@ -409,12 +627,14 @@ $("#uploadForm")?.addEventListener("submit", async event => {
     if (!allowedTypes.includes(coverFile.type)) {
       message.textContent =
         "Cover must be JPG, PNG or WEBP.";
+
       return;
     }
 
     if (coverFile.size > 25 * 1024 * 1024) {
       message.textContent =
         "The cover image is too large.";
+
       return;
     }
   }
