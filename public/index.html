@@ -18,13 +18,11 @@
     <a class="admin-link" href="/admin.html">ADMIN ACCESS</a>
   </nav>
 
-  <!-- LAUGHING HACKER SHOWCASE -->
   <section class="laughing-hacker" aria-label="ICEMAN Book Hub promotion">
-
     <div class="hacker-animation">
       <img
         src="/hacker-laugh.gif"
-        alt="Laughing hooded hacker holding an ICEMAN BOOK HUB book"
+        alt="Animated ICEMAN BOOK HUB promotional character"
         fetchpriority="high"
       >
     </div>
@@ -51,11 +49,9 @@
       <span class="live-dot"></span>
       HACKER SHOWCASE ONLINE
     </div>
-
   </section>
 
   <header class="hero">
-
     <div class="hero-tag">⚡ ICEMAN DIGITAL ENVIRONMENT</div>
 
     <h1>
@@ -85,14 +81,10 @@
         SYSTEM ONLINE
       </div>
     </div>
-
   </header>
 
-  <!-- LIVE TERMINAL SECTION -->
   <section class="hacker-section">
-
     <div class="terminal-window">
-
       <div class="terminal-header">
         <span class="terminal-dots">
           <i></i><i></i><i></i>
@@ -102,7 +94,6 @@
       </div>
 
       <div class="terminal-body">
-
         <div class="terminal-line">
           <span class="terminal-user">iceman@bookhub</span>:<span class="terminal-path">~</span>$ system-status
         </div>
@@ -130,12 +121,10 @@
           <span class="terminal-user">iceman@bookhub</span>:<span class="terminal-path">~</span>$
           <span id="terminalText">Welcome to the ICEMAN zone...</span><span class="terminal-cursor"></span>
         </div>
-
       </div>
     </div>
 
     <div class="system-status-grid">
-
       <div class="system-card">
         <span class="system-icon">❄</span>
         <div>
@@ -159,14 +148,10 @@
           <strong>ACTIVE</strong>
         </div>
       </div>
-
     </div>
-
   </section>
 
-  <!-- BOOK LIBRARY -->
   <main id="library">
-
     <div class="section-head">
       <div>
         <small>THE COLLECTION</small>
@@ -178,7 +163,6 @@
     <div id="books" class="books" aria-live="polite">
       <p>Loading notebooks...</p>
     </div>
-
   </main>
 
   <footer>
@@ -186,7 +170,6 @@
     <span>POWERED BY KNOWLEDGE ⚡</span>
   </footer>
 
-  <!-- PAID BOOK REQUEST MODAL -->
   <div
     id="modal"
     class="modal hidden"
@@ -194,27 +177,20 @@
     aria-modal="true"
     aria-labelledby="modalTitle"
   >
-
     <div class="modal-card">
-
       <button
         class="x"
         type="button"
         onclick="closeModal()"
         aria-label="Close request window"
-      >
-        ×
-      </button>
+      >×</button>
 
       <small>PAID DOWNLOAD REQUEST</small>
-
       <h2 id="modalTitle">Request a book</h2>
       <p id="modalPrice"></p>
 
       <form id="buyForm">
-
         <label for="buyerName">Your name</label>
-
         <input
           id="buyerName"
           name="name"
@@ -227,7 +203,6 @@
         >
 
         <label for="buyerPhone">WhatsApp number</label>
-
         <input
           id="buyerPhone"
           name="phone"
@@ -241,24 +216,20 @@
         <button class="cta full" type="submit">
           SEND PURCHASE REQUEST
         </button>
-
       </form>
 
       <p class="fine">
         After submitting, contact the admin on WhatsApp and complete
         payment. Your download is released after the admin confirms payment.
       </p>
-
     </div>
   </div>
 
   <script src="/app.js" defer></script>
 
-  <!-- ANIMATED TERMINAL DISPLAY -->
   <script>
     (() => {
       const terminal = document.getElementById("terminalText");
-
       if (!terminal) return;
 
       const messages = [
@@ -279,7 +250,6 @@
     })();
   </script>
 
-  <!-- VISITOR ACTIVITY HEARTBEAT -->
   <script>
     (() => {
       const HEARTBEAT_INTERVAL = 30000;
@@ -304,7 +274,7 @@
             body: "{}"
           });
         } catch (error) {
-          // Keep the website working if the network is unavailable.
+          // The website remains usable if the network is unavailable.
         } finally {
           heartbeatRunning = false;
         }
@@ -322,6 +292,5 @@
       window.addEventListener("pageshow", sendHeartbeat);
     })();
   </script>
-
 </body>
 </html>
