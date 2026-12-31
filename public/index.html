@@ -117,5 +117,50 @@
   </div>
 
   <script src="/app.js" defer></script>
+
+  <!-- Visitor activity heartbeat -->
+  <script>
+    (() => {
+      const HEARTBEAT_INTERVAL = 30000;
+      let heartbeatRunning = false;
+
+      async function sendHeartbeat() {
+        if (heartbeatRunning || document.visibilityState === "hidden") {
+          return;
+        }
+
+        heartbeatRunning = true;
+
+        try {
+          await fetch("/api/visitor/heartbeat", {
+            method: "POST",
+            credentials: "same-origin",
+            cache: "no-store",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: "{}"
+          });
+        } catch (error) {
+          // A temporary network failure should not interrupt the website.
+        } finally {
+          heartbeatRunning = false;
+        }
+      }
+
+      // Send an initial heartbeat and repeat while the page is active.
+      sendHeartbeat();
+      setInterval(sendHeartbeat, HEARTBEAT_INTERVAL);
+
+      // Update activity when a visitor returns to the page.
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") {
+          sendHeartbeat();
+        }
+      });
+
+      window.addEventListener("pageshow", sendHeartbeat);
+    })();
+  </script>
 </body>
 </html>
