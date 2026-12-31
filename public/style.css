@@ -1,4 +1,312 @@
+/* =========================================
+   ICEMAN BOOK HUB — FINAL STYLE IMPROVEMENTS
+========================================= */
 
+/* GLOBAL BUTTONS */
+button {
+  font-family: 'DM Sans', sans-serif;
+  font-weight: 700;
+  cursor: pointer;
+  transition: .25s ease;
+}
+
+button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+/* HACKER BOOK SHOWCASE */
+.hacker-showcase {
+  max-width: 1100px;
+  margin: 35px auto;
+  padding: 25px;
+  border: 1px solid rgba(53,255,154,.4);
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at top right, rgba(0,150,255,.16), transparent 45%),
+    linear-gradient(145deg, #0b1925, #030910);
+  box-shadow: 0 0 35px rgba(53,255,154,.1);
+  overflow: hidden;
+  position: relative;
+}
+
+.hacker-showcase-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 30px;
+}
+
+.hacker-showcase-text {
+  flex: 1;
+}
+
+.hacker-showcase-text h2 {
+  font: 700 clamp(25px,4vw,42px)/1.15 'Space Grotesk';
+  color: var(--ice);
+  margin: 12px 0;
+  text-shadow: 0 0 18px rgba(0,150,255,.3);
+}
+
+.hacker-showcase-text p {
+  color: #b4c1d3;
+  line-height: 1.7;
+}
+
+.hacker-showcase-image {
+  width: min(100%, 280px);
+  height: 280px;
+  object-fit: contain;
+  border-radius: 12px;
+  filter: drop-shadow(0 0 18px rgba(53,255,154,.2));
+  animation: hackerShake 1.8s ease-in-out infinite;
+}
+
+.hacker-live-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--green);
+  font: 12px var(--terminal);
+  margin-bottom: 12px;
+}
+
+.hacker-live-status::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  background: var(--green);
+  border-radius: 50%;
+  box-shadow: 0 0 12px var(--green);
+  animation: dotPulse 1.2s infinite;
+}
+
+@keyframes hackerShake {
+  0%,100% { transform: rotate(0) translateY(0); }
+  20% { transform: rotate(-3deg) translateY(-3px); }
+  40% { transform: rotate(3deg) translateY(2px); }
+  60% { transform: rotate(-2deg) translateY(-2px); }
+  80% { transform: rotate(2deg) translateY(2px); }
+}
+
+/* BOOK CARD IMPROVEMENTS */
+.book {
+  isolation: isolate;
+}
+
+.cover {
+  min-height: 220px;
+}
+
+.cover img {
+  max-width: 100%;
+}
+
+.book-body {
+  position: relative;
+  z-index: 1;
+}
+
+.book h3 {
+  overflow-wrap: anywhere;
+}
+
+.book p {
+  overflow-wrap: anywhere;
+}
+
+.price {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 16px;
+  text-shadow: 0 0 12px rgba(128,234,255,.25);
+}
+
+.book button {
+  min-height: 43px;
+  border: 1px solid rgba(128,234,255,.5);
+  border-radius: 7px;
+  background: linear-gradient(120deg,#80eaff,#168bff);
+  color: #04111c;
+  font-weight: 800;
+}
+
+.book button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0 20px rgba(128,234,255,.3);
+}
+
+/* GENERAL FORM IMPROVEMENTS */
+input,
+textarea,
+select {
+  max-width: 100%;
+}
+
+textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+
+input[type="file"] {
+  padding: 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+input[type="file"]::file-selector-button {
+  padding: 8px 12px;
+  margin-right: 10px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: #10283a;
+  color: var(--ice);
+  cursor: pointer;
+}
+
+/* ADMIN DASHBOARD IMPROVEMENTS */
+.panel {
+  overflow-wrap: anywhere;
+}
+
+.admin-book,
+.request {
+  min-width: 0;
+}
+
+.actions button {
+  min-height: 36px;
+}
+
+.approve:hover {
+  background: var(--green);
+  transform: translateY(-2px);
+}
+
+.reject:hover {
+  background: #713344;
+  transform: translateY(-2px);
+}
+
+.outline:focus-visible,
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--ice);
+  outline-offset: 3px;
+}
+
+/* TERMINAL AND STATUS IMPROVEMENTS */
+.terminal-window,
+.nmap-panel,
+.system-card {
+  min-width: 0;
+}
+
+.terminal-body {
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.system-card {
+  overflow-wrap: anywhere;
+}
+
+/* MODAL IMPROVEMENTS */
+.modal {
+  overflow-y: auto;
+}
+
+.modal-card {
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+}
+
+/* MOBILE LAYOUT */
+@media (max-width: 650px) {
+  .hacker-showcase {
+    margin: 22px 14px;
+    padding: 20px;
+  }
+
+  .hacker-showcase-content {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .hacker-showcase-image {
+    width: min(100%, 220px);
+    height: 220px;
+  }
+
+  .hacker-showcase-text .cta {
+    width: 100%;
+  }
+
+  .section-head,
+  .dash-top {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .books {
+    grid-template-columns: 1fr;
+  }
+
+  .book {
+    width: 100%;
+  }
+
+  nav {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .brand {
+    font-size: 15px;
+    letter-spacing: 1px;
+  }
+
+  .admin-link {
+    padding: 8px 10px;
+    font-size: 10px;
+  }
+}
+
+/* SMALL PHONE SCREENS */
+@media (max-width: 380px) {
+  .hero h1 {
+    font-size: 43px;
+    letter-spacing: -2px;
+  }
+
+  .terminal-body {
+    padding: 13px;
+    font-size: 10px;
+  }
+
+  .modal-card,
+  .panel {
+    padding: 18px;
+  }
+}
+
+/* ACCESSIBILITY */
+@media (prefers-reduced-motion: reduce) {
+  .hacker-showcase-image {
+    animation: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&family=Share+Tech+Mono&display=swap');
 
 :root {
