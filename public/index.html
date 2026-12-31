@@ -4,9 +4,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#080d18">
-  <meta name="description" content="Explore and download useful notebooks, study materials and digital books at ICEMAN BOOK HUB.">
-  <title>ICEMAN BOOK HUB | Read. Learn. Level up.</title>
+  <meta name="theme-color" content="#050910">
+  <meta name="description" content="ICEMAN BOOK HUB - Explore and download useful notebooks, study materials and digital books.">
+  <title>ICEMAN BOOK HUB | Hacker Edition</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 
@@ -15,30 +15,123 @@
     <a class="brand" href="/">
       ❄ ICEMAN <span>BOOK HUB</span>
     </a>
-    <a class="admin-link" href="/admin.html">Admin</a>
+    <a class="admin-link" href="/admin.html">ADMIN ACCESS</a>
   </nav>
 
   <header class="hero">
-    <div class="hero-tag">YOUR KNOWLEDGE • YOUR NEXT LEVEL</div>
+
+    <div class="hero-tag">⚡ ICEMAN DIGITAL ENVIRONMENT</div>
 
     <h1>
-      Read. Learn.<br>
-      <em>Level up.</em>
+      ENTER THE<br>
+      <em>ICEMAN ZONE.</em>
     </h1>
 
     <p>
-      Explore useful notebooks, study materials and digital books.
-      Download free titles instantly or request a paid book.
+      Knowledge is power. Explore digital books, notebooks and
+      study materials in the ICEMAN digital library.
     </p>
 
     <a class="cta" href="#library">
-      Explore library <b>↗</b>
+      EXPLORE LIBRARY <b>↗</b>
     </a>
 
     <div class="orb"></div>
+
+    <!-- ICEMAN DRAGON DISPLAY -->
+    <div class="iceman-dragon">
+      <div class="dragon-glow"></div>
+      <div class="dragon-symbol">🐉</div>
+      <div class="dragon-name">ICEMAN</div>
+      <div class="dragon-subtitle">THE DIGITAL DRAGON</div>
+      <div class="dragon-line"></div>
+      <div class="dragon-status">
+        <span class="live-dot"></span>
+        SYSTEM ONLINE
+      </div>
+    </div>
+
   </header>
 
+  <!-- LIVE TERMINAL SECTION -->
+  <section class="hacker-section">
+
+    <div class="terminal-window">
+
+      <div class="terminal-header">
+        <span class="terminal-dots">
+          <i></i><i></i><i></i>
+        </span>
+        <span>ICEMAN_TERMINAL — DIGITAL CONSOLE</span>
+        <span class="terminal-live">● LIVE</span>
+      </div>
+
+      <div class="terminal-body">
+
+        <div class="terminal-line">
+          <span class="terminal-user">iceman@bookhub</span>:<span class="terminal-path">~</span>$ system-status
+        </div>
+
+        <div class="terminal-output">
+          Initializing ICEMAN digital environment...
+        </div>
+
+        <div class="terminal-output">
+          <span class="terminal-green">[OK]</span>
+          Library interface loaded.
+        </div>
+
+        <div class="terminal-output">
+          <span class="terminal-green">[OK]</span>
+          Digital book services ready.
+        </div>
+
+        <div class="terminal-output">
+          <span class="terminal-blue">[INFO]</span>
+          Welcome to ICEMAN BOOK HUB.
+        </div>
+
+        <div class="terminal-line terminal-changing">
+          <span class="terminal-user">iceman@bookhub</span>:<span class="terminal-path">~</span>$
+          <span id="terminalText">Welcome to the ICEMAN zone...</span><span class="terminal-cursor"></span>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="system-status-grid">
+
+      <div class="system-card">
+        <span class="system-icon">❄</span>
+        <div>
+          <small>PLATFORM</small>
+          <strong>ICEMAN HUB</strong>
+        </div>
+      </div>
+
+      <div class="system-card">
+        <span class="system-icon">⌘</span>
+        <div>
+          <small>ENVIRONMENT</small>
+          <strong>DIGITAL LIBRARY</strong>
+        </div>
+      </div>
+
+      <div class="system-card">
+        <span class="system-icon">●</span>
+        <div>
+          <small>INTERFACE</small>
+          <strong>ACTIVE</strong>
+        </div>
+      </div>
+
+    </div>
+
+  </section>
+
+  <!-- BOOK LIBRARY -->
   <main id="library">
+
     <div class="section-head">
       <div>
         <small>THE COLLECTION</small>
@@ -50,14 +143,15 @@
     <div id="books" class="books" aria-live="polite">
       <p>Loading notebooks...</p>
     </div>
+
   </main>
 
   <footer>
     © <span id="year"></span> ICEMAN BOOK HUB
-    <span>Made for curious minds.</span>
+    <span>POWERED BY KNOWLEDGE ⚡</span>
   </footer>
 
-  <!-- Paid notebook request modal -->
+  <!-- PAID BOOK REQUEST MODAL -->
   <div
     id="modal"
     class="modal hidden"
@@ -65,7 +159,9 @@
     aria-modal="true"
     aria-labelledby="modalTitle"
   >
+
     <div class="modal-card">
+
       <button
         class="x"
         type="button"
@@ -81,7 +177,9 @@
       <p id="modalPrice"></p>
 
       <form id="buyForm">
+
         <label for="buyerName">Your name</label>
+
         <input
           id="buyerName"
           name="name"
@@ -94,6 +192,7 @@
         >
 
         <label for="buyerPhone">WhatsApp number</label>
+
         <input
           id="buyerPhone"
           name="phone"
@@ -105,29 +204,57 @@
         >
 
         <button class="cta full" type="submit">
-          Send purchase request
+          SEND PURCHASE REQUEST
         </button>
+
       </form>
 
       <p class="fine">
         After submitting, contact the admin on WhatsApp and complete
         payment. Your download is released after the admin confirms payment.
       </p>
+
     </div>
   </div>
 
   <script src="/app.js" defer></script>
 
-  <!-- Visitor activity heartbeat -->
+  <!-- ANIMATED TERMINAL DISPLAY -->
+  <script>
+    (() => {
+      const terminal = document.getElementById("terminalText");
+
+      if (!terminal) return;
+
+      const messages = [
+        "Welcome to the ICEMAN zone...",
+        "Knowledge is your greatest power.",
+        "ICEMAN digital library ready.",
+        "Explore. Read. Learn. Grow.",
+        "Stay curious. Keep learning.",
+        "ICEMAN BOOK HUB // ONLINE"
+      ];
+
+      let index = 0;
+
+      setInterval(() => {
+        index = (index + 1) % messages.length;
+        terminal.textContent = messages[index];
+      }, 3000);
+    })();
+  </script>
+
+  <!-- VISITOR ACTIVITY HEARTBEAT -->
   <script>
     (() => {
       const HEARTBEAT_INTERVAL = 30000;
       let heartbeatRunning = false;
 
       async function sendHeartbeat() {
-        if (heartbeatRunning || document.visibilityState === "hidden") {
-          return;
-        }
+        if (
+          heartbeatRunning ||
+          document.visibilityState === "hidden"
+        ) return;
 
         heartbeatRunning = true;
 
@@ -142,17 +269,15 @@
             body: "{}"
           });
         } catch (error) {
-          // A temporary network failure should not interrupt the website.
+          // Keep the website working if the network is unavailable.
         } finally {
           heartbeatRunning = false;
         }
       }
 
-      // Send an initial heartbeat and repeat while the page is active.
       sendHeartbeat();
       setInterval(sendHeartbeat, HEARTBEAT_INTERVAL);
 
-      // Update activity when a visitor returns to the page.
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") {
           sendHeartbeat();
@@ -162,5 +287,6 @@
       window.addEventListener("pageshow", sendHeartbeat);
     })();
   </script>
+
 </body>
 </html>
