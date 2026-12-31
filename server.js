@@ -174,6 +174,24 @@ app.use((req, res, next) => {
 // VISITOR TRACKING
 const ONLINE_WINDOW = 90;
 
+// Atomic visitor registration prevents duplicate primary-key errors
+// when multiple requests arrive for the same visitor simultaneously.
+const registerPageView = db.prepare(`
+  INSERT INTO visitor_sessions
+  (visitor_id, first_seen, last_seen, page_views)
+  VALUES (?, ?, ?, 1)
+
+  ON CONFLICT(visitor_id) DO UPDATE SET
+    last_seen = excluded.last_seen,
+    page_views = visitor_sessions.page_views + 1
+`);
+
+const updateVisitorActivity = db.prepare(`
+  UPDATE visitor_sessions
+  SET last_seen = ?
+  WHERE visitor_id = ?
+`);
+
 app.use((req, res, next) => {
   if (
     req.path.startsWith("/api/admin") ||
@@ -195,26 +213,16 @@ app.use((req, res, next) => {
     !req.path.startsWith("/download/") &&
     req.accepts("html");
 
-  const existing = db.prepare(`
-    SELECT visitor_id
-    FROM visitor_sessions
-    WHERE visitor_id = ?
-  `).get(visitorId);
-
-  if (existing) {
-    db.prepare(`
-      UPDATE visitor_sessions
-      SET last_seen = ?,
-          page_views = page_views + ?
-      WHERE visitor_id = ?
-    `).run(now, isPageView ? 1 : 0, visitorId);
-
-  } else if (isPageView) {
-    db.prepare(`
-      INSERT INTO visitor_sessions
-      (visitor_id, first_seen, last_seen, page_views)
-      VALUES (?, ?, ?, 1)
-    `).run(now, now, visitorId);
+  try {
+    if (isPageView) {
+      // This safely creates a visitor or updates an existing visitor.
+      registerPageView.run(visitorId, now, now);
+    } else {
+      // Update activity without creating duplicate visitor records.
+      updateVisitorActivity.run(now, visitorId);
+    }
+  } catch (error) {
+    console.error("Visitor tracking error:", error);
   }
 
   next();
@@ -232,22 +240,30 @@ app.post("/api/visitor/heartbeat", (req, res) => {
 
   const now = Math.floor(Date.now() / 1000);
 
-  const result = db.prepare(`
-    UPDATE visitor_sessions
-    SET last_seen = ?
-    WHERE visitor_id = ?
-  `).run(now, visitorId);
+  try {
+    // Register the visitor if a heartbeat arrives before
+    // a visitor record has been created.
+    db.prepare(`
+      INSERT INTO visitor_sessions
+      (visitor_id, first_seen, last_seen, page_views)
+      VALUES (?, ?, ?, 0)
 
-  if (!result.changes) {
-    return res.status(404).json({
-      error: "Visitor record not found. Reload the website."
+      ON CONFLICT(visitor_id) DO UPDATE SET
+        last_seen = excluded.last_seen
+    `).run(visitorId, now, now);
+
+    res.json({
+      ok: true,
+      online: true
+    });
+
+  } catch (error) {
+    console.error("Visitor heartbeat error:", error);
+
+    res.status(500).json({
+      error: "Could not update visitor activity."
     });
   }
-
-  res.json({
-    ok: true,
-    online: true
-  });
 });
 
 // STATIC WEBSITE FILES
