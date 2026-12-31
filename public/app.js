@@ -2,6 +2,10 @@
 let config = {};
 let selectedBook = null;
 let books = [];
+let heartbeatTimer = null;
+let heartbeatBusy = false;
+
+const $ = selector => document.querySelector(selector);
 
 const esc = value =>
   String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -13,11 +17,12 @@ const esc = value =>
   })[char]);
 
 const currency = amount =>
-  `${esc(config.currency || "GHS")} ${Number(amount).toFixed(2)}`;
+  `${esc(config.currency || "GHS")} ${Number(amount || 0).toFixed(2)}`;
 
 async function api(url, options = {}) {
   const response = await fetch(url, {
     credentials: "same-origin",
+    cache: "no-store",
     ...options
   });
 
@@ -36,28 +41,78 @@ async function api(url, options = {}) {
   return data;
 }
 
-// Load the website configuration and notebook collection.
+// VISITOR ACTIVITY TRACKING
+
+async function sendHeartbeat() {
+  if (heartbeatBusy || document.visibilityState === "hidden") {
+    return;
+  }
+
+  heartbeatBusy = true;
+
+  try {
+    await api("/api/visitor/heartbeat", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: "{}"
+    });
+  } catch (error) {
+    // Keep the website working if a heartbeat temporarily fails.
+    console.warn("Visitor heartbeat unavailable.");
+  } finally {
+    heartbeatBusy = false;
+  }
+}
+
+function startHeartbeat() {
+  sendHeartbeat();
+
+  if (heartbeatTimer) {
+    clearInterval(heartbeatTimer);
+  }
+
+  heartbeatTimer = setInterval(sendHeartbeat, 30000);
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      sendHeartbeat();
+    }
+  });
+
+  window.addEventListener("pageshow", sendHeartbeat);
+}
+
+// LOAD WEBSITE DATA
+
 async function load() {
   const [settings, collection] = await Promise.all([
     api("/api/config"),
     api("/api/books")
   ]);
 
-  config = settings;
+  config = settings || {};
   books = Array.isArray(collection) ? collection : [];
 
-  document.querySelector("#year").textContent =
-    new Date().getFullYear();
+  if ($("#year")) {
+    $("#year").textContent = new Date().getFullYear();
+  }
 
-  document.querySelector("#count").textContent =
-    `${books.length} notebook${books.length === 1 ? "" : "s"}`;
+  if ($("#count")) {
+    $("#count").textContent =
+      `${books.length} notebook${books.length === 1 ? "" : "s"}`;
+  }
 
   renderBooks();
 }
 
-// Display all published notebooks.
+// DISPLAY PUBLISHED NOTEBOOKS
+
 function renderBooks() {
-  const container = document.querySelector("#books");
+  const container = $("#books");
+
+  if (!container) return;
 
   if (!books.length) {
     container.innerHTML = `
@@ -70,7 +125,7 @@ function renderBooks() {
   }
 
   container.innerHTML = books.map(book => {
-    const price = Number(book.price);
+    const price = Number(book.price) || 0;
     const hasCover = Boolean(book.cover);
 
     const cover = hasCover
@@ -126,9 +181,12 @@ function renderBooks() {
   }).join("");
 }
 
-// Open a paid notebook request.
+// OPEN PAID NOTEBOOK REQUEST
+
 function buy(id) {
-  const book = books.find(item => Number(item.id) === Number(id));
+  const book = books.find(
+    item => Number(item.id) === Number(id)
+  );
 
   if (!book) {
     alert("This notebook could not be found.");
@@ -137,24 +195,28 @@ function buy(id) {
 
   selectedBook = Number(book.id);
 
-  document.querySelector("#modalTitle").textContent = book.title;
+  $("#modalTitle").textContent = book.title;
 
-  document.querySelector("#modalPrice").textContent =
+  $("#modalPrice").textContent =
     `Price: ${currency(book.price)}`;
 
-  document.querySelector("#modal").classList.remove("hidden");
+  $("#modal").classList.remove("hidden");
 
-  document.querySelector("#buyerName").focus();
+  $("#buyerName").focus();
 }
 
-// Close the purchase modal.
+// CLOSE PURCHASE MODAL
+
 function closeModal() {
-  document.querySelector("#modal").classList.add("hidden");
+  $("#modal").classList.add("hidden");
   selectedBook = null;
 }
 
-// Handle book buttons using event delegation.
-document.querySelector("#books").addEventListener("click", event => {
+window.closeModal = closeModal;
+
+// BOOK BUTTON EVENT HANDLING
+
+$("#books").addEventListener("click", event => {
   const button = event.target.closest('[data-action="buy"]');
 
   if (!button) return;
@@ -162,22 +224,25 @@ document.querySelector("#books").addEventListener("click", event => {
   buy(button.dataset.id);
 });
 
-// Close modal when clicking outside the modal card.
-document.querySelector("#modal").addEventListener("click", event => {
+// CLOSE MODAL WHEN CLICKING OUTSIDE
+
+$("#modal").addEventListener("click", event => {
   if (event.target.id === "modal") {
     closeModal();
   }
 });
 
-// Close modal using the Escape key.
+// ESCAPE KEY
+
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") {
     closeModal();
   }
 });
 
-// Submit paid notebook purchase request.
-document.querySelector("#buyForm").addEventListener("submit", async event => {
+// SUBMIT PAID PURCHASE REQUEST
+
+$("#buyForm").addEventListener("submit", async event => {
   event.preventDefault();
 
   if (!selectedBook) {
@@ -217,8 +282,8 @@ document.querySelector("#buyForm").addEventListener("submit", async event => {
     closeModal();
     form.reset();
 
-    // Notify the admin through WhatsApp if configured.
-    const number = String(config.whatsapp || "").replace(/\D/g, "");
+    const number = String(config.whatsapp || "")
+      .replace(/\D/g, "");
 
     if (number) {
       const message =
@@ -244,17 +309,22 @@ document.querySelector("#buyForm").addEventListener("submit", async event => {
   }
 });
 
-// Initial page loading.
-document.querySelector("#books").innerHTML = `
-  <div class="empty">❄ Loading ICEMAN BOOK HUB library...</div>
+// INITIAL PAGE LOADING
+
+$("#books").innerHTML = `
+  <div class="empty">
+    ❄ Loading ICEMAN BOOK HUB library...
+  </div>
 `;
+
+startHeartbeat();
 
 load().catch(error => {
   console.error("Library loading error:", error);
 
-  document.querySelector("#count").textContent = "Library unavailable";
+  $("#count").textContent = "Library unavailable";
 
-  document.querySelector("#books").innerHTML = `
+  $("#books").innerHTML = `
     <div class="empty">
       Could not load the library.
       Please refresh the page or try again later.
