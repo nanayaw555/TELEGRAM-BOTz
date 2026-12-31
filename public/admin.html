@@ -35,7 +35,6 @@
 
     <section id="loginPanel" class="panel narrow">
       <h2>Admin access</h2>
-
       <p>Enter your private PIN to continue.</p>
 
       <form id="loginForm">
@@ -64,6 +63,9 @@
         <div>
           <h2>Control centre</h2>
           <p class="hint">Your website overview and management tools.</p>
+          <p class="hint">
+            Last updated: <span id="dashboardUpdated">Waiting...</span>
+          </p>
         </div>
 
         <div class="actions">
@@ -92,8 +94,16 @@
             <div class="admin-book">
               <div>
                 <b>Online visitors</b>
-                <p>Currently active visitor sessions</p>
+                <p>Recently active visitor sessions</p>
                 <h2 id="onlineVisitors">0</h2>
+              </div>
+            </div>
+
+            <div class="admin-book">
+              <div>
+                <b>Offline visitors</b>
+                <p>Visitors not recently active</p>
+                <h2 id="offlineVisitors">0</h2>
               </div>
             </div>
 
@@ -260,6 +270,14 @@
           </div>
         </div>
 
+        <div class="admin-book">
+          <div>
+            <b>Server memory usage</b>
+            <h2 id="memoryUsage">--</h2>
+            <p>Total memory: <span id="totalMemory">--</span></p>
+          </div>
+        </div>
+
         <p class="hint">
           Traffic figures are server-recorded request measurements.
           They are not a live internet speed test.
@@ -269,7 +287,6 @@
       <!-- UPLOAD BOOK -->
 
       <section class="panel">
-
         <h3>＋ Upload a notebook</h3>
 
         <form
@@ -279,7 +296,6 @@
         >
 
           <div>
-
             <label for="bookTitle">Notebook title</label>
 
             <input
@@ -313,11 +329,9 @@
               value="0"
               required
             >
-
           </div>
 
           <div>
-
             <label for="bookFile">Notebook file (PDF)</label>
 
             <input
@@ -345,7 +359,6 @@
             <button class="cta full" type="submit">
               Publish notebook ↗
             </button>
-
           </div>
 
         </form>
@@ -356,13 +369,11 @@
           role="status"
           aria-live="polite"
         ></div>
-
       </section>
 
       <!-- PURCHASE REQUESTS -->
 
       <section class="panel">
-
         <h3>Purchase requests</h3>
 
         <p class="hint">
@@ -372,13 +383,11 @@
         <div id="requests">
           <p class="hint">Loading purchase requests...</p>
         </div>
-
       </section>
 
       <!-- PUBLISHED BOOKS -->
 
       <section class="panel">
-
         <h3>Published notebooks</h3>
 
         <p class="hint">
@@ -388,7 +397,6 @@
         <div id="adminBooks">
           <p class="hint">Loading published notebooks...</p>
         </div>
-
       </section>
 
     </div>
