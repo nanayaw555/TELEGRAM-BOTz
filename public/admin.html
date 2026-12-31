@@ -284,6 +284,92 @@
         </p>
       </section>
 
+      <!-- SECURITY AND TRAFFIC MONITORING -->
+
+      <section class="panel" id="securityPanel">
+
+        <h3>🛡 Security & traffic monitoring</h3>
+
+        <p class="hint">
+          Review unusual request spikes and rate-limit events detected by
+          the website. These alerts indicate suspicious traffic patterns,
+          not confirmed attacker identities.
+        </p>
+
+        <div class="upload-grid">
+
+          <div class="admin-book">
+            <div>
+              <b>Suspicious traffic events</b>
+              <h2 id="suspiciousRequests">0</h2>
+              <p>Detected request spikes</p>
+            </div>
+          </div>
+
+          <div class="admin-book">
+            <div>
+              <b>Rate-limit events</b>
+              <h2 id="blockedRequests">0</h2>
+              <p>Recorded rate-limit responses</p>
+            </div>
+          </div>
+
+          <div class="admin-book">
+            <div>
+              <b>Total security events</b>
+              <h2 id="securityEvents">0</h2>
+            </div>
+          </div>
+
+          <div class="admin-book">
+            <div>
+              <b>Tracked traffic sources</b>
+              <h2 id="trackedSources">0</h2>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="admin-book">
+          <div>
+            <b>Most recent suspicious activity</b>
+            <p id="lastAttackAt">No suspicious activity recorded.</p>
+          </div>
+        </div>
+
+        <h3>Recent security events</h3>
+
+        <div id="securityEventsList" aria-live="polite">
+          <p class="hint">Security events will appear here.</p>
+        </div>
+
+        <h3>Traffic source overview</h3>
+
+        <p class="hint">
+          Sources are displayed using privacy-preserving hashed identifiers,
+          not raw IP addresses.
+        </p>
+
+        <div id="securitySourcesList" aria-live="polite">
+          <p class="hint">Traffic source information will appear here.</p>
+        </div>
+
+        <p class="hint">
+          This application-level monitoring detects some unusual request
+          patterns. It cannot independently stop large distributed
+          denial-of-service attacks or bandwidth saturation.
+        </p>
+
+        <button
+          id="refreshSecurity"
+          class="outline"
+          type="button"
+        >
+          ↻ Refresh security data
+        </button>
+
+      </section>
+
       <!-- UPLOAD BOOK -->
 
       <section class="panel">
