@@ -92,11 +92,23 @@ CREATE TABLE IF NOT EXISTS visitor_sessions (
   page_views INTEGER NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS security_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ip_hash TEXT NOT NULL,
+  event_type TEXT NOT NULL,
+  request_count INTEGER NOT NULL DEFAULT 0,
+  route TEXT,
+  detected_at INTEGER NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_requests_status
 ON requests(status);
 
 CREATE INDEX IF NOT EXISTS idx_visitors_last_seen
 ON visitor_sessions(last_seen);
+
+CREATE INDEX IF NOT EXISTS idx_security_detected
+ON security_events(detected_at);
 `);
 
 // EXPRESS CONFIGURATION
@@ -171,11 +183,142 @@ app.use((req, res, next) => {
   next();
 });
 
+// DOS / DDOS SECURITY MONITORING
+const security = {
+  sources: new Map(),
+  suspiciousRequests: 0,
+  blockedRequests: 0,
+  totalEvents: 0,
+  lastAttackAt: 0
+};
+
+const SECURITY_WINDOW = 60 * 1000;
+const SUSPICIOUS_LIMIT = 90;
+const MAX_TRACKED_SOURCES = 5000;
+const MAX_SECURITY_EVENTS = 5000;
+
+const securitySecret =
+  process.env.SECURITY_HASH_SECRET ||
+  process.env.SESSION_SECRET;
+
+if (!securitySecret && process.env.NODE_ENV === "production") {
+  throw new Error(
+    "SECURITY_HASH_SECRET or SESSION_SECRET must be configured."
+  );
+}
+
+const hashSourceAddress = address => {
+  return crypto
+    .createHmac(
+      "sha256",
+      securitySecret || "development-only-secret"
+    )
+    .update(String(address || "unknown"))
+    .digest("hex")
+    .slice(0, 24);
+};
+
+const saveSecurityEvent = db.prepare(`
+  INSERT INTO security_events
+  (ip_hash, event_type, request_count, route, detected_at)
+  VALUES (?, ?, ?, ?, ?)
+`);
+
+function recordSecurityEvent(hash, type, count, route) {
+  const now = Math.floor(Date.now() / 1000);
+
+  try {
+    saveSecurityEvent.run(
+      hash,
+      type,
+      count,
+      String(route || "/").slice(0, 150),
+      now
+    );
+
+    security.totalEvents++;
+    security.lastAttackAt = now;
+  } catch (error) {
+    console.error(
+      "Security event recording failed:",
+      error.message
+    );
+  }
+}
+
+app.use((req, res, next) => {
+  const now = Date.now();
+
+  const hash = hashSourceAddress(
+    req.ip || req.socket.remoteAddress || "unknown"
+  );
+
+  let source = security.sources.get(hash);
+
+  if (!source) {
+    if (security.sources.size >= MAX_TRACKED_SOURCES) {
+      const oldest = security.sources.keys().next().value;
+
+      if (oldest) {
+        security.sources.delete(oldest);
+      }
+    }
+
+    source = {
+      started: now,
+      count: 0,
+      flagged: false
+    };
+
+    security.sources.set(hash, source);
+  }
+
+  if (now - source.started > SECURITY_WINDOW) {
+    source.started = now;
+    source.count = 0;
+    source.flagged = false;
+  }
+
+  source.count++;
+
+  if (source.count > SUSPICIOUS_LIMIT) {
+    security.suspiciousRequests++;
+
+    if (!source.flagged) {
+      source.flagged = true;
+
+      recordSecurityEvent(
+        hash,
+        "SUSPICIOUS_REQUEST_SPIKE",
+        source.count,
+        req.path
+      );
+    }
+  }
+
+  res.on("finish", () => {
+    if (res.statusCode === 429) {
+      security.blockedRequests++;
+
+      if (!source.rateLimitRecorded) {
+        source.rateLimitRecorded = true;
+
+        recordSecurityEvent(
+          hash,
+          "RATE_LIMIT_BLOCK",
+          source.count,
+          req.path
+        );
+      }
+    }
+  });
+
+  next();
+});
+
 // VISITOR TRACKING
 const ONLINE_WINDOW = 90;
 
-// Atomic visitor registration prevents duplicate primary-key errors
-// when multiple requests arrive for the same visitor simultaneously.
 const registerPageView = db.prepare(`
   INSERT INTO visitor_sessions
   (visitor_id, first_seen, last_seen, page_views)
@@ -215,10 +358,8 @@ app.use((req, res, next) => {
 
   try {
     if (isPageView) {
-      // This safely creates a visitor or updates an existing visitor.
       registerPageView.run(visitorId, now, now);
     } else {
-      // Update activity without creating duplicate visitor records.
       updateVisitorActivity.run(now, visitorId);
     }
   } catch (error) {
@@ -241,8 +382,6 @@ app.post("/api/visitor/heartbeat", (req, res) => {
   const now = Math.floor(Date.now() / 1000);
 
   try {
-    // Register the visitor if a heartbeat arrives before
-    // a visitor record has been created.
     db.prepare(`
       INSERT INTO visitor_sessions
       (visitor_id, first_seen, last_seen, page_views)
@@ -1154,10 +1293,93 @@ app.get(
 
       memoryUsage: formatBytes(memory.heapUsed),
 
-      totalMemory: formatBytes(memory.heapTotal)
+      totalMemory: formatBytes(memory.heapTotal),
+
+      suspiciousRequests: security.suspiciousRequests,
+      blockedRequests: security.blockedRequests,
+      securityEvents: security.totalEvents,
+      trackedSources: security.sources.size,
+      lastAttackAt: security.lastAttackAt
     });
   }
 );
+
+// ADMIN SECURITY EVENTS
+app.get(
+  "/api/admin/security",
+  adminOnly,
+  (req, res) => {
+    const events = db.prepare(`
+      SELECT
+        id,
+        ip_hash,
+        event_type,
+        request_count,
+        route,
+        detected_at
+      FROM security_events
+      ORDER BY id DESC
+      LIMIT 100
+    `).all();
+
+    const activeSources = [];
+
+    const now = Date.now();
+
+    for (const [hash, source] of security.sources) {
+      if (now - source.started <= SECURITY_WINDOW) {
+        activeSources.push({
+          identifier: hash,
+          requests: source.count,
+          suspicious: source.flagged
+        });
+      }
+    }
+
+    res.setHeader("Cache-Control", "no-store");
+
+    res.json({
+      suspiciousRequests: security.suspiciousRequests,
+      blockedRequests: security.blockedRequests,
+      totalEvents: security.totalEvents,
+      trackedSources: activeSources.length,
+      lastAttackAt: security.lastAttackAt,
+      events,
+      activeSources
+    });
+  }
+);
+
+// SECURITY MONITOR CLEANUP
+const securityCleanup = setInterval(() => {
+  const now = Date.now();
+
+  for (const [hash, source] of security.sources) {
+    if (now - source.started > SECURITY_WINDOW * 2) {
+      security.sources.delete(hash);
+    }
+  }
+
+  try {
+    db.prepare(`
+      DELETE FROM security_events
+      WHERE id NOT IN (
+        SELECT id
+        FROM security_events
+        ORDER BY id DESC
+        LIMIT ?
+      )
+    `).run(MAX_SECURITY_EVENTS);
+  } catch (error) {
+    console.error(
+      "Security cleanup failed:",
+      error.message
+    );
+  }
+
+}, 5 * 60 * 1000);
+
+securityCleanup.unref();
 
 // NOT FOUND
 app.use((req, res) => {
@@ -1202,4 +1424,5 @@ app.listen(PORT, () => {
   console.log(`Database directory: ${DATA}`);
   console.log(`Book storage directory: ${BOOKS}`);
   console.log(`Image storage directory: ${IMAGES}`);
+  console.log("Security monitoring: enabled");
 });
