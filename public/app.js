@@ -1,3 +1,4 @@
+"use strict";
 
 let config = {};
 let selectedBook = null;
@@ -5,6 +6,7 @@ let books = [];
 let heartbeatTimer = null;
 let heartbeatBusy = false;
 let purchaseBusy = false;
+let previousFocus = null;
 
 const $ = selector => document.querySelector(selector);
 
@@ -17,8 +19,17 @@ const esc = value =>
     "'": "&#39;"
   })[char]);
 
-const currency = amount =>
-  `${esc(config.currency || "GHS")} ${Number(amount || 0).toFixed(2)}`;
+const currency = amount => {
+  const value = Number(amount || 0);
+
+  return `${esc(config.currency || "GHS")} ${
+    Number.isFinite(value) ? value.toFixed(2) : "0.00"
+  }`;
+};
+
+function notify(message) {
+  alert(String(message || "Something went wrong."));
+}
 
 async function api(url, options = {}) {
   const response = await fetch(url, {
@@ -42,10 +53,24 @@ async function api(url, options = {}) {
   return data;
 }
 
+// KALI-STYLE STATUS DISPLAY
+
+function setStatus(message, type = "info") {
+  const status = $("#systemStatus");
+
+  if (!status) return;
+
+  status.textContent = String(message);
+  status.dataset.status = type;
+}
+
 // VISITOR ACTIVITY TRACKING
 
 async function sendHeartbeat() {
-  if (heartbeatBusy || document.visibilityState === "hidden") {
+  if (
+    heartbeatBusy ||
+    document.visibilityState === "hidden"
+  ) {
     return;
   }
 
@@ -59,7 +84,7 @@ async function sendHeartbeat() {
       },
       body: "{}"
     });
-  } catch (error) {
+  } catch {
     console.warn("Visitor heartbeat unavailable.");
   } finally {
     heartbeatBusy = false;
@@ -85,6 +110,8 @@ function startHeartbeat() {
 // LOAD WEBSITE DATA
 
 async function load() {
+  setStatus("Connecting to library...", "loading");
+
   const [settings, collection] = await Promise.all([
     api("/api/config"),
     api("/api/books")
@@ -103,6 +130,8 @@ async function load() {
   }
 
   renderBooks();
+
+  setStatus("Library connection established.", "online");
 }
 
 // DISPLAY PUBLISHED NOTEBOOKS
@@ -115,10 +144,12 @@ function renderBooks() {
   if (!books.length) {
     container.innerHTML = `
       <div class="empty">
-        ❄ No notebooks have been published yet.
-        Check back soon for new books!
+        <span aria-hidden="true">▣</span>
+        <p>No notebooks have been published yet.</p>
+        <p>Check back soon for new books!</p>
       </div>
     `;
+
     return;
   }
 
@@ -133,10 +164,14 @@ function renderBooks() {
           src="/uploads/images/${encodeURIComponent(book.cover)}"
           alt="Cover of ${esc(book.title)}"
           loading="lazy"
-          onerror="this.remove();this.parentElement.classList.add('no-cover')"
+          data-book-cover
         >
       `
-      : `<div class="book-placeholder">❄</div>`;
+      : `
+        <div class="book-placeholder" aria-hidden="true">
+          ▣
+        </div>
+      `;
 
     const action = price > 0
       ? `
@@ -180,6 +215,34 @@ function renderBooks() {
   }).join("");
 }
 
+// HANDLE BROKEN BOOK COVER IMAGES
+
+const booksContainer = $("#books");
+
+if (booksContainer) {
+  booksContainer.addEventListener("error", event => {
+    const image = event.target;
+
+    if (
+      image instanceof HTMLImageElement &&
+      image.matches("[data-book-cover]")
+    ) {
+      const cover = image.closest(".cover");
+
+      image.remove();
+
+      if (cover) {
+        cover.classList.add("no-cover");
+        cover.innerHTML = `
+          <div class="book-placeholder" aria-hidden="true">
+            ▣
+          </div>
+        `;
+      }
+    }
+  }, true);
+}
+
 // OPEN PAID NOTEBOOK REQUEST
 
 function buy(id) {
@@ -188,7 +251,7 @@ function buy(id) {
   );
 
   if (!book) {
-    alert("This notebook could not be found.");
+    notify("This notebook could not be found.");
     return;
   }
 
@@ -198,16 +261,18 @@ function buy(id) {
   const name = $("#buyerName");
 
   if (!modal || !title || !price || !name) {
-    alert("The purchase window could not be opened.");
+    notify("The purchase window could not be opened.");
     return;
   }
 
+  previousFocus = document.activeElement;
   selectedBook = Number(book.id);
 
   title.textContent = book.title;
   price.textContent = `Price: ${currency(book.price)}`;
 
   modal.classList.remove("hidden");
+  modal.setAttribute("aria-hidden", "false");
 
   name.focus();
 }
@@ -219,23 +284,33 @@ function closeModal() {
 
   if (modal) {
     modal.classList.add("hidden");
+    modal.setAttribute("aria-hidden", "true");
   }
 
   selectedBook = null;
   purchaseBusy = false;
+
+  if (
+    previousFocus &&
+    typeof previousFocus.focus === "function"
+  ) {
+    previousFocus.focus();
+  }
+
+  previousFocus = null;
 }
 
 window.closeModal = closeModal;
 
 // BOOK BUTTON EVENT HANDLING
 
-const booksContainer = $("#books");
-
 if (booksContainer) {
   booksContainer.addEventListener("click", event => {
     const button = event.target.closest('[data-action="buy"]');
 
-    if (!button) return;
+    if (!button || !booksContainer.contains(button)) {
+      return;
+    }
 
     buy(button.dataset.id);
   });
@@ -247,7 +322,7 @@ const modal = $("#modal");
 
 if (modal) {
   modal.addEventListener("click", event => {
-    if (event.target.id === "modal") {
+    if (event.target === modal) {
       closeModal();
     }
   });
@@ -257,7 +332,14 @@ if (modal) {
 
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") {
-    closeModal();
+    const activeModal = $("#modal");
+
+    if (
+      activeModal &&
+      !activeModal.classList.contains("hidden")
+    ) {
+      closeModal();
+    }
   }
 });
 
@@ -272,11 +354,11 @@ if (buyForm) {
     if (purchaseBusy) return;
 
     if (!selectedBook) {
-      alert("Please select a notebook first.");
+      notify("Please select a notebook first.");
       return;
     }
 
-    const form = event.target;
+    const form = event.currentTarget;
     const button = form.querySelector('button[type="submit"]');
 
     if (!button) return;
@@ -288,7 +370,14 @@ if (buyForm) {
     button.textContent = "Sending request...";
 
     try {
-      const data = Object.fromEntries(new FormData(form));
+      const formData = new FormData(form);
+
+      const name = String(formData.get("name") || "").trim();
+      const phone = String(formData.get("phone") || "").trim();
+
+      if (!name || !phone) {
+        throw new Error("Please enter your name and phone number.");
+      }
 
       const result = await api("/api/requests", {
         method: "POST",
@@ -296,8 +385,8 @@ if (buyForm) {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          name: data.name,
-          phone: data.phone,
+          name,
+          phone,
           bookId: selectedBook
         })
       });
@@ -326,12 +415,15 @@ if (buyForm) {
         );
       }
 
-      alert(
+      notify(
         `${result.message} Request #${result.requestId}`
       );
 
     } catch (error) {
-      alert(error.message || "Could not submit your request.");
+      notify(
+        error.message || "Could not submit your request."
+      );
+
     } finally {
       purchaseBusy = false;
       button.disabled = false;
@@ -345,7 +437,9 @@ if (buyForm) {
 if ($("#books")) {
   $("#books").innerHTML = `
     <div class="empty">
-      ❄ Loading ICEMAN BOOK HUB library...
+      <span aria-hidden="true">▣</span>
+      <p>Connecting to ICEMAN BOOK HUB...</p>
+      <p>Loading library resources...</p>
     </div>
   `;
 }
@@ -355,6 +449,8 @@ startHeartbeat();
 load().catch(error => {
   console.error("Library loading error:", error);
 
+  setStatus("Library connection unavailable.", "error");
+
   if ($("#count")) {
     $("#count").textContent = "Library unavailable";
   }
@@ -362,9 +458,18 @@ load().catch(error => {
   if ($("#books")) {
     $("#books").innerHTML = `
       <div class="empty">
-        Could not load the library.
-        Please refresh the page or try again later.
+        <p>Library connection failed.</p>
+        <p>Please refresh the page or try again later.</p>
       </div>
     `;
+  }
+});
+
+// CLEAN UP HEARTBEAT TIMER
+
+window.addEventListener("pagehide", () => {
+  if (heartbeatTimer) {
+    clearInterval(heartbeatTimer);
+    heartbeatTimer = null;
   }
 });
