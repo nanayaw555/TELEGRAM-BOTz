@@ -9,6 +9,8 @@ const fs = require("fs");
 const crypto = require("crypto");
 const Database = require("better-sqlite3");
 
+const startTelegram = require("./telegram");
+
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const ROOT = __dirname;
@@ -104,6 +106,12 @@ for (const [name, type] of [
   }
 }
 
+const telegram = startTelegram({
+  db,
+  siteUrl: process.env.SITE_URL || "",
+  currency: process.env.CURRENCY || "GHS"
+});
+
 const sessionSecret = process.env.SESSION_SECRET || crypto.randomBytes(48).toString("hex");
 
 // NOTE: express-session's default MemoryStore is for development only.
@@ -146,7 +154,7 @@ app.use((req, res, next) => {
 const security = {
   sources: new Map(),
   suspiciousRequests: 0,
-  blockedRequests: 0,
+  blockedRequests: security.blockedRequests,
   totalEvents: 0,
   lastAttackAt: 0
 };
@@ -179,6 +187,7 @@ function recordSecurityEvent(req, type, count, details = "") {
     );
     security.totalEvents++;
     security.lastAttackAt = now;
+    telegram.alert(type, `⚠️ ICEMAN security alert\n${type}\nCount: ${count}\nPage: ${String(req.originalUrl || "/").split("?")[0].slice(0, 100)}\nSource: ${ipHash}`);
   } catch (err) {
     console.error("Security event recording failed:", err.message);
   }
@@ -208,6 +217,26 @@ app.use((req, res, next) => {
   }
   next();
 });
+
+// Temporary block after repeated wrong PINs or passwords: 5 failures per 15 minutes.
+const loginFailures = new Map();
+const LOGIN_WINDOW = 15 * 60 * 1000;
+function loginGuard(req, res, next) {
+  const key = req.path + ":" + hashAddress(req.ip || req.socket.remoteAddress);
+  const now = Date.now();
+  let item = loginFailures.get(key);
+  if (!item || now - item.started > LOGIN_WINDOW) item = { started: now, count: 0 };
+  if (item.count >= 5) {
+    security.blockedRequests++;
+    return res.status(429).json({ error: "Too many failed attempts. Try again in 15 minutes." });
+  }
+  // Count the attempt now; forget it if the login succeeds.
+  item.count++;
+  if (loginFailures.size >= SECURITY_MAX_SOURCES) loginFailures.delete(loginFailures.keys().next().value);
+  loginFailures.set(key, item);
+  res.on("finish", () => { if (res.statusCode < 400) loginFailures.delete(key); });
+  next();
+}
 
 // Visitor activity is anonymous unless the visitor creates an account.
 const ONLINE_WINDOW = 90;
@@ -357,7 +386,7 @@ app.post("/api/auth/register", (req, res, next) => {
   }
 });
 
-app.post("/api/auth/login", (req, res, next) => {
+app.post("/api/auth/login", loginGuard, (req, res, next) => {
   const email = String(req.body.email || "").trim().toLowerCase();
   const password = String(req.body.password || "");
   if (email.length > 254 || password.length < 1 || password.length > 128) return res.status(400).json({ error: "Enter your email and password." });
@@ -391,7 +420,7 @@ app.post("/api/auth/logout", userOnly, (req, res) => {
 });
 
 // Admin login and session.
-app.post("/api/admin/login", (req, res, next) => {
+app.post("/api/admin/login", loginGuard, (req, res, next) => {
   const pin = String(req.body.pin || "");
   const configured = String(process.env.ADMIN_PIN || "");
   const a = Buffer.from(pin), b = Buffer.from(configured);
@@ -516,6 +545,7 @@ app.post("/api/requests", (req, res) => {
     return res.status(400).json({ error: "Enter your name and a valid WhatsApp number." });
   }
   const result = db.prepare("INSERT INTO requests(book_id,buyer_name,phone) VALUES(?,?,?)").run(book.id, name, phone);
+  telegram.alert("REQUEST", `🛒 New book request #${result.lastInsertRowid}: ${book.title}\nOpen the admin page to review it.`);
   res.json({ ok: true, requestId: result.lastInsertRowid, message: "Request sent. The admin will review your payment." });
 });
 
@@ -627,7 +657,7 @@ app.get("/api/admin/dashboard", adminOnly, (req, res) => {
     memoryUsage: { heapUsed: memory.heapUsed, heapTotal: memory.heapTotal, rss: memory.rss },
     totalMemory: memory.heapTotal,
     suspiciousRequests: Number(eventStats.suspicious || 0),
-    blockedRequests: 0,
+    blockedRequests: security.blockedRequests,
     securityEvents: Number(eventStats.total || 0),
     trackedSources: security.sources.size,
     lastAttackAt: Number(eventStats.lastEvent || 0)
@@ -690,7 +720,7 @@ app.get("/api/admin/security", adminOnly, (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.json({
     suspiciousRequests: Number(stats.suspicious || 0),
-    blockedRequests: 0,
+    blockedRequests: security.blockedRequests,
     totalEvents: Number(stats.total || 0),
     trackedSources: activeSources.length,
     lastAttackAt: Number(stats.lastEvent || 0),
