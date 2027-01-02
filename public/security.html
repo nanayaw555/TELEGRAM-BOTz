@@ -4,53 +4,131 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#050907">
   <title>ICEMAN | Security Operations</title>
   <link rel="stylesheet" href="/security.style.css">
   <script src="/security.js" defer></script>
 </head>
-<body>
-  <main class="shell">
+<body class="security-page">
+  <div class="ambient-grid" aria-hidden="true"></div>
+  <main class="shell security-shell">
     <header class="topbar">
-      <a class="brand" href="/">ICEMAN<span> // SECURITY</span></a>
+      <a class="brand" href="/" aria-label="ICEMAN Book Hub home">
+        <span class="brand-mark" aria-hidden="true">❖</span>
+        ICEMAN<span class="brand-sub"> // SECURITY OPERATIONS</span>
+      </a>
       <div class="top-actions">
-        <span class="live"><i></i> MONITORING</span>
-        <button id="refreshBtn" class="button secondary" type="button">Refresh</button>
-        <button id="exportBtn" class="button" type="button">Export CSV</button>
+        <span class="live"><i aria-hidden="true"></i> LIVE MONITORING</span>
+        <button id="refreshBtn" class="button secondary" type="button">↻ Refresh</button>
+        <button id="exportBtn" class="button" type="button">⇩ Export CSV</button>
       </div>
     </header>
+
     <section class="intro">
-      <p class="eyebrow">ADMIN CONSOLE / DEFENSIVE TELEMETRY</p>
-      <h1>Security <em>monitor</em></h1>
-      <p class="muted">Review recorded suspicious activity. This console observes and reports; it does not block visitors.</p>
-      <p id="status" class="status" role="status">Waiting for administrator session…</p>
+      <div class="intro-copy">
+        <p class="eyebrow"><span class="eyebrow-mark">[ SYSTEM ]</span> ADMIN CONSOLE / DEFENSIVE TELEMETRY</p>
+        <h1>Security <em>monitor</em><span class="title-cursor" aria-hidden="true">_</span></h1>
+        <p class="muted">Observe suspicious activity, review event evidence and monitor active request sources. This console reports activity only; it does not block visitors.</p>
+        <p id="status" class="status" role="status" aria-live="polite">Waiting for administrator session…</p>
+      </div>
+
+      <aside class="threat-art" aria-label="Decorative cyber threat monitoring graphic">
+        <div class="radar radar-outer"></div>
+        <div class="radar radar-middle"></div>
+        <div class="radar radar-inner"></div>
+        <div class="radar-crosshair radar-crosshair-x"></div>
+        <div class="radar-crosshair radar-crosshair-y"></div>
+        <div class="virus-core" aria-hidden="true">
+          <span class="virus-eye"></span>
+          <span class="virus-node node-one"></span>
+          <span class="virus-node node-two"></span>
+          <span class="virus-node node-three"></span>
+          <span class="virus-node node-four"></span>
+          <span class="virus-node node-five"></span>
+          <span class="virus-node node-six"></span>
+        </div>
+        <span class="radar-label radar-label-top">THREAT SCAN // ACTIVE</span>
+        <span class="radar-label radar-label-bottom">OBSERVE · ANALYZE · REPORT</span>
+      </aside>
     </section>
+
     <section class="metrics" aria-label="Security summary">
-      <article class="metric"><span>Recorded events</span><strong id="totalEvents">—</strong></article>
-      <article class="metric"><span>Suspicious requests</span><strong id="suspiciousRequests">—</strong></article>
-      <article class="metric"><span>Active sources</span><strong id="trackedSources">—</strong></article>
-      <article class="metric"><span>Blocked requests</span><strong id="blockedRequests">0</strong><small>Blocking disabled</small></article>
+      <article class="metric metric-events">
+        <span class="metric-label"><i class="metric-dot"></i> Recorded events</span>
+        <strong id="totalEvents">—</strong>
+        <small>Stored security records</small>
+      </article>
+      <article class="metric metric-suspicious">
+        <span class="metric-label"><i class="metric-dot"></i> Suspicious requests</span>
+        <strong id="suspiciousRequests">—</strong>
+        <small>Flagged request patterns</small>
+      </article>
+      <article class="metric metric-sources">
+        <span class="metric-label"><i class="metric-dot"></i> Active sources</span>
+        <strong id="trackedSources">—</strong>
+        <small>Current observation window</small>
+      </article>
+      <article class="metric metric-neutral">
+        <span class="metric-label"><i class="metric-dot"></i> Blocked requests</span>
+        <strong id="blockedRequests">0</strong>
+        <small>Monitoring only · blocking disabled</small>
+      </article>
     </section>
-    <section class="panel">
+
+    <section class="panel event-panel">
       <div class="panel-heading">
-        <div><p class="eyebrow">EVENT LOG</p><h2>Recent incidents</h2></div>
-        <span id="lastSeen" class="muted">Not updated</span>
+        <div>
+          <p class="eyebrow">01 / EVENT LOG</p>
+          <h2>Recent incidents</h2>
+          <p class="panel-description">Recorded security events from the server database.</p>
+        </div>
+        <span id="lastSeen" class="muted update-time">Not updated</span>
       </div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Time (UTC)</th><th>Event</th><th>Source IP</th><th>Method / route</th><th>Count</th><th>HTTP</th><th>Notes</th></tr></thead>
-          <tbody id="eventsBody"><tr><td colspan="7" class="empty">No events loaded.</td></tr></tbody>
+          <thead>
+            <tr>
+              <th>Time (UTC)</th>
+              <th>Event</th>
+              <th>Source IP</th>
+              <th>Method / route</th>
+              <th>Count</th>
+              <th>HTTP</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody id="eventsBody">
+            <tr><td colspan="7" class="empty">No events loaded.</td></tr>
+          </tbody>
         </table>
       </div>
     </section>
-    <section class="panel">
-      <div class="panel-heading"><div><p class="eyebrow">OBSERVATION WINDOW</p><h2>Active sources</h2></div></div>
+
+    <section class="panel sources-panel">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">02 / OBSERVATION WINDOW</p>
+          <h2>Active sources</h2>
+          <p class="panel-description">Request activity grouped by privacy-preserving source fingerprint.</p>
+        </div>
+        <span class="observation-tag"><i></i> 60-SECOND WINDOW</span>
+      </div>
       <div class="table-wrap">
-        <table><thead><tr><th>Source fingerprint</th><th>Requests / minute</th><th>Flagged</th></tr></thead>
-          <tbody id="sourcesBody"><tr><td colspan="3" class="empty">No active sources loaded.</td></tr></tbody>
+        <table>
+          <thead>
+            <tr><th>Source fingerprint</th><th>Requests / minute</th><th>Flagged</th></tr>
+          </thead>
+          <tbody id="sourcesBody">
+            <tr><td colspan="3" class="empty">No active sources loaded.</td></tr>
+          </tbody>
         </table>
       </div>
     </section>
-    <footer>ICEMAN BOOK HUB · Keep incident exports private. Network addresses may represent proxies, VPNs, shared networks, or gateways—not a verified person's identity or location.</footer>
+
+    <footer class="security-footer">
+      <span>ICEMAN BOOK HUB <b>·</b> SECURITY OPERATIONS</span>
+      <span>Keep incident exports private. Network addresses may represent proxies, VPNs, shared networks or gateways—not a verified person's identity or location.</span>
+    </footer>
   </main>
 </body>
 </html>
