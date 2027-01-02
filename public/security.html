@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="en">
 <head>
@@ -9,35 +10,68 @@
   <link rel="stylesheet" href="/security.style.css">
   <script src="/security.js" defer></script>
 </head>
+
 <body class="security-page">
   <div class="ambient-grid" aria-hidden="true"></div>
+
   <main class="shell security-shell">
+
+    <!-- HEADER -->
     <header class="topbar">
       <a class="brand" href="/" aria-label="ICEMAN Book Hub home">
         <span class="brand-mark" aria-hidden="true">❖</span>
-        ICEMAN<span class="brand-sub"> // SECURITY OPERATIONS</span>
+        ICEMAN
+        <span class="brand-sub">// SECURITY OPERATIONS</span>
       </a>
+
       <div class="top-actions">
-        <span class="live"><i aria-hidden="true"></i> LIVE MONITORING</span>
-        <button id="refreshBtn" class="button secondary" type="button">↻ Refresh</button>
-        <button id="exportBtn" class="button" type="button">⇩ Export CSV</button>
+        <span class="live">
+          <i aria-hidden="true"></i>
+          LIVE MONITORING
+        </span>
+
+        <button id="refreshBtn" class="button secondary" type="button">
+          ↻ Refresh
+        </button>
+
+        <button id="exportBtn" class="button" type="button">
+          ⇩ Export CSV
+        </button>
       </div>
     </header>
 
+    <!-- INTRO -->
     <section class="intro">
       <div class="intro-copy">
-        <p class="eyebrow"><span class="eyebrow-mark">[ SYSTEM ]</span> ADMIN CONSOLE / DEFENSIVE TELEMETRY</p>
-        <h1>Security <em>monitor</em><span class="title-cursor" aria-hidden="true">_</span></h1>
-        <p class="muted">Observe suspicious activity, review event evidence and monitor active request sources. This console reports activity only; it does not block visitors.</p>
-        <p id="status" class="status" role="status" aria-live="polite">Waiting for administrator session…</p>
+        <p class="eyebrow">
+          <span class="eyebrow-mark">[ SYSTEM ]</span>
+          ADMIN CONSOLE / DEFENSIVE TELEMETRY
+        </p>
+
+        <h1>
+          Security <em>monitor</em>
+          <span class="title-cursor" aria-hidden="true">_</span>
+        </h1>
+
+        <p class="muted">
+          Monitor application activity, investigate suspicious patterns,
+          review security events and inspect application health.
+        </p>
+
+        <p id="status" class="status" role="status" aria-live="polite">
+          Waiting for administrator session…
+        </p>
       </div>
 
-      <aside class="threat-art" aria-label="Decorative cyber threat monitoring graphic">
+      <!-- DECORATIVE GRAPHIC -->
+      <aside class="threat-art" aria-label="Decorative security monitoring graphic">
         <div class="radar radar-outer"></div>
         <div class="radar radar-middle"></div>
         <div class="radar radar-inner"></div>
+
         <div class="radar-crosshair radar-crosshair-x"></div>
         <div class="radar-crosshair radar-crosshair-y"></div>
+
         <div class="virus-core" aria-hidden="true">
           <span class="virus-eye"></span>
           <span class="virus-node node-one"></span>
@@ -47,43 +81,202 @@
           <span class="virus-node node-five"></span>
           <span class="virus-node node-six"></span>
         </div>
-        <span class="radar-label radar-label-top">THREAT SCAN // ACTIVE</span>
-        <span class="radar-label radar-label-bottom">OBSERVE · ANALYZE · REPORT</span>
+
+        <span class="radar-label radar-label-top">
+          THREAT ANALYSIS
+        </span>
+
+        <span class="radar-label radar-label-bottom">
+          OBSERVE · ANALYZE · REPORT
+        </span>
       </aside>
     </section>
 
+    <!-- SUMMARY METRICS -->
     <section class="metrics" aria-label="Security summary">
+
       <article class="metric metric-events">
-        <span class="metric-label"><i class="metric-dot"></i> Recorded events</span>
+        <span class="metric-label">
+          <i class="metric-dot"></i>
+          Recorded events
+        </span>
         <strong id="totalEvents">—</strong>
         <small>Stored security records</small>
       </article>
+
       <article class="metric metric-suspicious">
-        <span class="metric-label"><i class="metric-dot"></i> Suspicious requests</span>
+        <span class="metric-label">
+          <i class="metric-dot"></i>
+          Suspicious requests
+        </span>
         <strong id="suspiciousRequests">—</strong>
         <small>Flagged request patterns</small>
       </article>
+
       <article class="metric metric-sources">
-        <span class="metric-label"><i class="metric-dot"></i> Active sources</span>
+        <span class="metric-label">
+          <i class="metric-dot"></i>
+          Active sources
+        </span>
         <strong id="trackedSources">—</strong>
         <small>Current observation window</small>
       </article>
+
       <article class="metric metric-neutral">
-        <span class="metric-label"><i class="metric-dot"></i> Blocked requests</span>
+        <span class="metric-label">
+          <i class="metric-dot"></i>
+          Blocked requests
+        </span>
         <strong id="blockedRequests">0</strong>
         <small>Monitoring only · blocking disabled</small>
       </article>
     </section>
 
+    <!-- APPLICATION HEALTH -->
+    <section class="panel health-panel">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">01 / APPLICATION HEALTH</p>
+          <h2>System diagnostics</h2>
+          <p class="panel-description">
+            Health information obtained from existing application endpoints.
+          </p>
+        </div>
+      </div>
+
+      <div class="health-grid">
+        <article class="health-card">
+          <span class="health-label">SERVER STATUS</span>
+          <strong id="serverHealth">WAITING</strong>
+          <small>Application availability</small>
+        </article>
+
+        <article class="health-card">
+          <span class="health-label">DATABASE STATUS</span>
+          <strong id="databaseHealth">WAITING</strong>
+          <small>Database connectivity</small>
+        </article>
+
+        <article class="health-card">
+          <span class="health-label">REQUEST RATE</span>
+          <strong id="requestRate">—</strong>
+          <small>Requests in the last minute</small>
+        </article>
+
+        <article class="health-card">
+          <span class="health-label">RESPONSE TIME</span>
+          <strong id="responseHealth">—</strong>
+          <small>Average server response</small>
+        </article>
+
+        <article class="health-card">
+          <span class="health-label">SERVER UPTIME</span>
+          <strong id="uptimeHealth">—</strong>
+          <small>Current process uptime</small>
+        </article>
+
+        <article class="health-card">
+          <span class="health-label">MEMORY USAGE</span>
+          <strong id="memoryHealth">—</strong>
+          <small>Server heap usage</small>
+        </article>
+      </div>
+    </section>
+
+    <!-- SCANNER -->
+    <section class="panel scanner-panel">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">02 / DEFENSIVE SCANNER</p>
+          <h2>Application inspection</h2>
+          <p class="panel-description">
+            Run read-only checks against the existing ICEMAN application APIs.
+          </p>
+        </div>
+      </div>
+
+      <div class="scanner-controls">
+        <button id="runScanBtn" class="button" type="button">
+          ▶ Run application checks
+        </button>
+
+        <span id="scanStatus" class="muted" role="status" aria-live="polite">
+          No scan performed yet.
+        </span>
+      </div>
+
+      <div class="scan-grid">
+        <article class="scan-card">
+          <span class="scan-icon">01</span>
+          <h3>API availability</h3>
+          <p>Check responses from existing application endpoints.</p>
+          <strong id="apiScanResult">NOT CHECKED</strong>
+        </article>
+
+        <article class="scan-card">
+          <span class="scan-icon">02</span>
+          <h3>Admin session</h3>
+          <p>Check whether the administrator session is available.</p>
+          <strong id="sessionScanResult">NOT CHECKED</strong>
+        </article>
+
+        <article class="scan-card">
+          <span class="scan-icon">03</span>
+          <h3>Security telemetry</h3>
+          <p>Inspect the security event feed for recorded activity.</p>
+          <strong id="telemetryScanResult">NOT CHECKED</strong>
+        </article>
+
+        <article class="scan-card">
+          <span class="scan-icon">04</span>
+          <h3>Dashboard health</h3>
+          <p>Inspect available server and database health information.</p>
+          <strong id="dashboardScanResult">NOT CHECKED</strong>
+        </article>
+      </div>
+
+      <p class="scan-disclaimer">
+        These checks are observational. They do not perform penetration
+        testing, inspect server files, or guarantee that the application
+        is vulnerability-free.
+      </p>
+    </section>
+
+    <!-- EVENT ANALYSIS -->
     <section class="panel event-panel">
       <div class="panel-heading">
         <div>
-          <p class="eyebrow">01 / EVENT LOG</p>
+          <p class="eyebrow">03 / EVENT LOG</p>
           <h2>Recent incidents</h2>
-          <p class="panel-description">Recorded security events from the server database.</p>
+          <p class="panel-description">
+            Recorded security events from the server database.
+          </p>
         </div>
-        <span id="lastSeen" class="muted update-time">Not updated</span>
+
+        <span id="lastSeen" class="muted update-time">
+          Not updated
+        </span>
       </div>
+
+      <div class="event-controls">
+        <label for="eventSearch">Search events</label>
+        <input
+          id="eventSearch"
+          type="search"
+          placeholder="Search event, route or source..."
+          autocomplete="off"
+        >
+
+        <label for="eventFilter">Event type</label>
+        <select id="eventFilter">
+          <option value="all">All events</option>
+          <option value="FAILED_ADMIN_LOGIN">Failed admin login</option>
+          <option value="FAILED_USER_LOGIN">Failed user login</option>
+          <option value="SUSPICIOUS_REQUEST_SPIKE">Request spike</option>
+          <option value="REPEATED_UNKNOWN_API_ROUTE">Unknown API route</option>
+        </select>
+      </div>
+
       <div class="table-wrap">
         <table>
           <thead>
@@ -97,38 +290,102 @@
               <th>Notes</th>
             </tr>
           </thead>
+
           <tbody id="eventsBody">
-            <tr><td colspan="7" class="empty">No events loaded.</td></tr>
+            <tr>
+              <td colspan="7" class="empty">
+                No events loaded.
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>
     </section>
 
+    <!-- ACTIVE SOURCES -->
     <section class="panel sources-panel">
       <div class="panel-heading">
         <div>
-          <p class="eyebrow">02 / OBSERVATION WINDOW</p>
+          <p class="eyebrow">04 / OBSERVATION WINDOW</p>
           <h2>Active sources</h2>
-          <p class="panel-description">Request activity grouped by privacy-preserving source fingerprint.</p>
+          <p class="panel-description">
+            Request activity grouped by privacy-preserving source fingerprint.
+          </p>
         </div>
-        <span class="observation-tag"><i></i> 60-SECOND WINDOW</span>
+
+        <span class="observation-tag">
+          <i></i>
+          60-SECOND WINDOW
+        </span>
       </div>
+
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>Source fingerprint</th><th>Requests / minute</th><th>Flagged</th></tr>
+            <tr>
+              <th>Source fingerprint</th>
+              <th>Requests / minute</th>
+              <th>Flagged</th>
+            </tr>
           </thead>
+
           <tbody id="sourcesBody">
-            <tr><td colspan="3" class="empty">No active sources loaded.</td></tr>
+            <tr>
+              <td colspan="3" class="empty">
+                No active sources loaded.
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>
     </section>
 
+    <!-- TERMINAL -->
+    <section class="panel terminal-panel">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">05 / SYSTEM CONSOLE</p>
+          <h2>Monitoring activity</h2>
+          <p class="panel-description">
+            Local dashboard activity and scan feedback.
+          </p>
+        </div>
+      </div>
+
+      <div
+        id="terminalOutput"
+        class="terminal-output"
+        role="log"
+        aria-live="polite"
+        aria-label="Security monitoring activity"
+      >
+        <p class="terminal-line">
+          <span class="terminal-prefix">[ ICEMAN ]</span>
+          Security console initialized.
+        </p>
+
+        <p class="terminal-line">
+          <span class="terminal-prefix">[ INFO ]</span>
+          Waiting for monitoring data.
+        </p>
+      </div>
+    </section>
+
+    <!-- FOOTER -->
     <footer class="security-footer">
-      <span>ICEMAN BOOK HUB <b>·</b> SECURITY OPERATIONS</span>
-      <span>Keep incident exports private. Network addresses may represent proxies, VPNs, shared networks or gateways—not a verified person's identity or location.</span>
+      <span>
+        ICEMAN BOOK HUB
+        <b>·</b>
+        SECURITY OPERATIONS
+      </span>
+
+      <span>
+        Keep incident exports private. Network addresses may represent
+        proxies, VPNs, shared networks or gateways—not a verified person's
+        identity or location.
+      </span>
     </footer>
+
   </main>
 </body>
 </html>
