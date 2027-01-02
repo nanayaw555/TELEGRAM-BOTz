@@ -946,3 +946,10 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
 .book3d .cover-title { position: absolute; inset: 24px 14px; display: flex; align-items: center; justify-content: center; text-align: center; font: 700 18px 'Space Grotesk',sans-serif; color: #e8f8ff; border: 1px solid rgba(232,248,255,.4); padding: 8px; overflow: hidden; overflow-wrap: anywhere; }
 .book3d .spine { position: absolute; top: 0; left: -17px; width: 34px; height: 100%; background: linear-gradient(90deg,#071522,#1b5d85,#071522); transform: rotateY(-90deg); }
 .book3d .pages { position: absolute; top: 4px; right: -15px; width: 32px; height: 237px; background: repeating-linear-gradient(90deg,#f5f0e1 0 2px,#cfc8b4 2px 3px); transform: rotateY(90deg); }
+
+/* Hacker terminal look: moving scan line and pulsing neon frames */
+html::after { content: ""; position: fixed; left: 0; right: 0; top: 0; height: 90px; z-index: 15; pointer-events: none; background: linear-gradient(transparent,rgba(54,255,155,.07),transparent); animation: scanline 7s linear infinite; }
+@keyframes scanline { from { transform: translateY(-100px); } to { transform: translateY(100vh); } }
+.book, .terminal-window, .system-card { border-color: rgba(54,255,155,.35); animation: neon 3s ease-in-out infinite alternate; }
+@keyframes neon { to { box-shadow: 0 0 22px rgba(54,255,155,.25); } }
+@media (prefers-reduced-motion: reduce) { html::after, .book, .terminal-window, .system-card { animation: none; } }
