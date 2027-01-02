@@ -154,7 +154,7 @@ app.use((req, res, next) => {
 const security = {
   sources: new Map(),
   suspiciousRequests: 0,
-  blockedRequests: security.blockedRequests,
+  blockedRequests: 0,
   totalEvents: 0,
   lastAttackAt: 0
 };
