@@ -6,13 +6,18 @@
   canvas.setAttribute("aria-hidden", "true");
   document.body.prepend(canvas);
   const ctx = canvas.getContext("2d");
-  const names = ["Matrix", "Stars", "Snow", "Network", "Off"];
-  let mode = "Matrix", w, h, items = [], last = 0;
+  const names = ["Cyber 8K", "Terminal", "Radar", "Matrix", "Stars", "Snow", "Network", "Off"];
+  let mode = "Cyber 8K", w, h, items = [], last = 0;
   try { mode = localStorage.getItem("wallpaper") || (matchMedia("(prefers-reduced-motion: reduce)").matches ? "Off" : mode); } catch {}
-  if (!names.includes(mode)) mode = "Matrix";
+  if (!names.includes(mode)) mode = "Cyber 8K";
+  const lines = ["> iceman --secure-boot", "[ OK ] firewall watch", "[ OK ] library online", "0x4F 0x9A 0xC3 0x1E", "> monitor --live", "[ .. ] scanning own logs", "access: protected", "> status: ACTIVE"];
   const rand = n => Math.random() * n;
 
   function reset() {
+    // The picture sits behind the animation. Phones get a lighter portrait version to save memory.
+    const picture = innerHeight > innerWidth ? "/wallpaper-phone.jpg" : "/wallpaper-8k.jpg";
+    canvas.style.background = mode === "Cyber 8K" ? `url(${picture}) center / cover` : "";
+    canvas.style.opacity = mode === "Cyber 8K" ? ".4" : "1"; // keeps page text readable
     const ratio = Math.min(devicePixelRatio || 1, 2);
     w = innerWidth; h = innerHeight;
     canvas.width = w * ratio; canvas.height = h * ratio;
@@ -28,6 +33,39 @@
     requestAnimationFrame(draw);
     if (mode === "Off" || time - last < 40) return; // about 25 fps, easier on phone batteries
     last = time;
+    if (mode === "Cyber 8K") {
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = "rgba(120,255,210,.9)";
+      for (const p of items) {
+        p.y += p.r * 1.5; if (p.y > h) { p.y = 0; p.x = rand(w); }
+        ctx.fillRect(p.x, p.y, 1.5, p.r * 7);
+      }
+      const y = (time / 12) % h;
+      ctx.fillStyle = "rgba(80,220,255,.12)"; ctx.fillRect(0, y, w, 60);
+      return;
+    }
+    if (mode === "Terminal") {
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = "rgba(54,255,155,.35)"; ctx.font = "12px monospace";
+      const step = Math.floor(time / 450);
+      for (let y = 20, i = 0; y < h; y += 18, i++) {
+        ctx.fillText(lines[(i + step) % lines.length], 8, y);
+        if (w > 600) ctx.fillText(lines[(i * 3 + step) % lines.length], w - 200, y);
+      }
+      return;
+    }
+    if (mode === "Radar") {
+      const x = w / 2, y = h / 2, r = Math.min(w, h) * .46, a = time / 900;
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = "rgba(54,255,155,.3)"; ctx.lineWidth = 1;
+      for (let i = 1; i <= 4; i++) { ctx.beginPath(); ctx.arc(x, y, r * i / 4, 0, Math.PI * 2); ctx.stroke(); }
+      for (let i = 0; i < 24; i++) {
+        ctx.strokeStyle = `rgba(54,255,155,${.5 * (1 - i / 24)})`;
+        ctx.beginPath(); ctx.moveTo(x, y);
+        ctx.lineTo(x + r * Math.cos(a - i * .03), y + r * Math.sin(a - i * .03)); ctx.stroke();
+      }
+      return;
+    }
     if (mode === "Matrix") {
       // fade old characters towards transparent
       ctx.globalCompositeOperation = "destination-out";
