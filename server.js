@@ -3,7 +3,6 @@ require("dotenv").config();
 const express = require("express");
 const session = require("express-session");
 const helmet = require("helmet");
-const rateLimit = require("express-rate-limit");
 const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
@@ -70,7 +69,11 @@ CREATE TABLE IF NOT EXISTS security_events (
   event_type TEXT NOT NULL,
   request_count INTEGER NOT NULL DEFAULT 0,
   route TEXT,
-  detected_at INTEGER NOT NULL
+  detected_at INTEGER NOT NULL,
+  method TEXT,
+  user_agent TEXT,
+  status_code INTEGER,
+  details TEXT
 );
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -85,6 +88,21 @@ CREATE INDEX IF NOT EXISTS idx_visitors_last_seen ON visitor_sessions(last_seen)
 CREATE INDEX IF NOT EXISTS idx_security_detected ON security_events(detected_at);
 CREATE INDEX IF NOT EXISTS idx_users_created ON users(created_at);
 `);
+
+// Additive migration for databases created by earlier versions.
+const securityColumns = new Set(
+  db.prepare("PRAGMA table_info(security_events)").all().map(column => column.name)
+);
+for (const [name, type] of [
+  ["method", "TEXT"],
+  ["user_agent", "TEXT"],
+  ["status_code", "INTEGER"],
+  ["details", "TEXT"]
+]) {
+  if (!securityColumns.has(name)) {
+    db.exec(`ALTER TABLE security_events ADD COLUMN ${name} ${type}`);
+  }
+}
 
 const sessionSecret = process.env.SESSION_SECRET || crypto.randomBytes(48).toString("hex");
 
@@ -140,13 +158,25 @@ const hashAddress = ip => crypto.createHmac("sha256", securitySecret)
   .update(String(ip || "unknown")).digest("hex").slice(0, 24);
 
 const insertSecurityEvent = db.prepare(`
-INSERT INTO security_events (ip_hash,event_type,request_count,route,detected_at)
-VALUES (?,?,?,?,?)
+INSERT INTO security_events
+(ip_hash,event_type,request_count,route,detected_at,method,user_agent,status_code,details)
+VALUES (?,?,?,?,?,?,?,?,?)
 `);
-function recordSecurityEvent(hash, type, count, route) {
+function recordSecurityEvent(req, type, count, details = "") {
   const now = Math.floor(Date.now() / 1000);
+  const ipHash = hashAddress(req.ip || req.socket.remoteAddress);
   try {
-    insertSecurityEvent.run(hash, type, count, String(route || "/").slice(0, 150), now);
+    insertSecurityEvent.run(
+      ipHash,
+      String(type).slice(0, 80),
+      Number(count) || 0,
+      String(req.originalUrl || req.path || "/").split("?")[0].slice(0, 200),
+      now,
+      String(req.method || "UNKNOWN").slice(0, 12),
+      String(req.get("user-agent") || "unknown").slice(0, 300),
+      Number(req.res?.statusCode) || 0,
+      String(details || "").slice(0, 300)
+    );
     security.totalEvents++;
     security.lastAttackAt = now;
   } catch (err) {
@@ -154,6 +184,7 @@ function recordSecurityEvent(hash, type, count, route) {
   }
 }
 
+// Monitoring only: this middleware records suspicious patterns but does not block requests.
 app.use((req, res, next) => {
   const now = Date.now();
   const hash = hashAddress(req.ip || req.socket.remoteAddress);
@@ -162,29 +193,19 @@ app.use((req, res, next) => {
     if (security.sources.size >= SECURITY_MAX_SOURCES) {
       security.sources.delete(security.sources.keys().next().value);
     }
-    item = { started: now, count: 0, flagged: false, rateLimitRecorded: false };
+    item = { started: now, count: 0, flagged: false };
     security.sources.set(hash, item);
   }
   if (now - item.started > SECURITY_WINDOW) {
-    Object.assign(item, { started: now, count: 0, flagged: false, rateLimitRecorded: false });
+    Object.assign(item, { started: now, count: 0, flagged: false });
   }
   item.count++;
-  if (item.count > SUSPICIOUS_LIMIT) {
+  if (item.count > SUSPICIOUS_LIMIT && !item.flagged) {
+    item.flagged = true;
     security.suspiciousRequests++;
-    if (!item.flagged) {
-      item.flagged = true;
-      recordSecurityEvent(hash, "SUSPICIOUS_REQUEST_SPIKE", item.count, req.path);
-    }
+    recordSecurityEvent(req, "SUSPICIOUS_REQUEST_SPIKE", item.count,
+      "High request volume within a 60-second observation window. Request was not blocked.");
   }
-  res.on("finish", () => {
-    if (res.statusCode === 429) {
-      security.blockedRequests++;
-      if (!item.rateLimitRecorded) {
-        item.rateLimitRecorded = true;
-        recordSecurityEvent(hash, "RATE_LIMIT_BLOCK", item.count, req.path);
-      }
-    }
-  });
   next();
 });
 
@@ -264,10 +285,6 @@ const userOnly = (req, res, next) => req.session.userId
   ? next()
   : res.status(401).json({ error: "Please log in to continue." });
 
-const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 8, standardHeaders: true, legacyHeaders: false });
-const registerLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false });
-const requestLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false });
-
 function validId(value) {
   return /^\d+$/.test(String(value)) && Number(value) > 0 && Number.isSafeInteger(Number(value));
 }
@@ -320,7 +337,7 @@ app.get("/api/books", (req, res) => {
 });
 
 // Visitor accounts.
-app.post("/api/auth/register", registerLimiter, (req, res, next) => {
+app.post("/api/auth/register", (req, res, next) => {
   const name = String(req.body.name || "").trim();
   const email = String(req.body.email || "").trim().toLowerCase();
   const password = String(req.body.password || "");
@@ -340,14 +357,16 @@ app.post("/api/auth/register", registerLimiter, (req, res, next) => {
   }
 });
 
-app.post("/api/auth/login", loginLimiter, (req, res, next) => {
+app.post("/api/auth/login", (req, res, next) => {
   const email = String(req.body.email || "").trim().toLowerCase();
   const password = String(req.body.password || "");
   if (email.length > 254 || password.length < 1 || password.length > 128) return res.status(400).json({ error: "Enter your email and password." });
   const row = db.prepare("SELECT * FROM users WHERE email=?").get(email);
-  // A fixed dummy scrypt keeps the missing-user path from being an instant account-existence signal.
   const valid = row ? verifyPassword(password, row.password_hash) : false;
-  if (!valid) return res.status(401).json({ error: "Email or password is incorrect." });
+  if (!valid) {
+    recordSecurityEvent(req, "FAILED_USER_LOGIN", 1, "Invalid account credentials; submitted password was not logged.");
+    return res.status(401).json({ error: "Email or password is incorrect." });
+  }
   db.prepare("UPDATE users SET last_login=CURRENT_TIMESTAMP WHERE id=?").run(row.id);
   const safe = db.prepare("SELECT id,name,email,created_at,last_login FROM users WHERE id=?").get(row.id);
   regenerateSession(req, { userId: row.id }, err => {
@@ -372,12 +391,15 @@ app.post("/api/auth/logout", userOnly, (req, res) => {
 });
 
 // Admin login and session.
-app.post("/api/admin/login", loginLimiter, (req, res, next) => {
+app.post("/api/admin/login", (req, res, next) => {
   const pin = String(req.body.pin || "");
   const configured = String(process.env.ADMIN_PIN || "");
   const a = Buffer.from(pin), b = Buffer.from(configured);
   const correct = a.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b);
-  if (!correct) return res.status(403).json({ error: "Incorrect PIN." });
+  if (!correct) {
+    recordSecurityEvent(req, "FAILED_ADMIN_LOGIN", 1, "Incorrect administrator PIN; submitted PIN was not logged.");
+    return res.status(403).json({ error: "Incorrect PIN." });
+  }
   regenerateSession(req, { admin: true }, err => {
     if (err) return next(err);
     res.json({ ok: true });
@@ -482,7 +504,7 @@ app.delete("/api/admin/books/:id", adminOnly, (req, res) => {
 });
 
 // Customer purchase requests.
-app.post("/api/requests", requestLimiter, (req, res) => {
+app.post("/api/requests", (req, res) => {
   const bookId = Number(req.body.bookId);
   if (!validId(bookId)) return res.status(400).json({ error: "Invalid book." });
   const book = db.prepare("SELECT * FROM books WHERE id=?").get(bookId);
@@ -573,6 +595,12 @@ app.get("/api/admin/dashboard", adminOnly, (req, res) => {
     ? Math.round(traffic.responseTimes.reduce((a,b) => a+b, 0) / traffic.responseTimes.length) : 0;
   const uptime = Math.floor(process.uptime());
   const memory = process.memoryUsage();
+  const eventStats = db.prepare(`
+    SELECT COUNT(*) AS total,
+      COALESCE(SUM(CASE WHEN event_type='SUSPICIOUS_REQUEST_SPIKE' THEN 1 ELSE 0 END),0) AS suspicious,
+      COALESCE(MAX(detected_at),0) AS lastEvent
+    FROM security_events
+  `).get();
   res.setHeader("Cache-Control", "no-store");
   res.json({
     onlineVisitors: Number(visitors.onlineVisitors || 0),
@@ -591,25 +619,60 @@ app.get("/api/admin/dashboard", adminOnly, (req, res) => {
     uptime: `${Math.floor(uptime/86400)}d ${Math.floor((uptime%86400)/3600)}h ${Math.floor((uptime%3600)/60)}m ${uptime%60}s`,
     requestRate: traffic.requestTimes.filter(t => t >= Date.now() - 60000).length,
     totalRequestsHandled: traffic.totalRequests,
-    incomingBytes: formatBytes(traffic.incomingBytes),
-    outgoingBytes: formatBytes(traffic.outgoingBytes),
+    incomingBytes: traffic.incomingBytes,
+    outgoingBytes: traffic.outgoingBytes,
     averageResponseTime: `${average} ms`,
     databaseStatus: db.prepare("SELECT 1 AS ok").get().ok ? "Connected" : "Unavailable",
     serverStatus: "Online",
-    memoryUsage: formatBytes(memory.heapUsed),
-    totalMemory: formatBytes(memory.heapTotal),
-    suspiciousRequests: security.suspiciousRequests,
-    blockedRequests: security.blockedRequests,
-    securityEvents: security.totalEvents,
+    memoryUsage: { heapUsed: memory.heapUsed, heapTotal: memory.heapTotal, rss: memory.rss },
+    totalMemory: memory.heapTotal,
+    suspiciousRequests: Number(eventStats.suspicious || 0),
+    blockedRequests: 0,
+    securityEvents: Number(eventStats.total || 0),
     trackedSources: security.sources.size,
-    lastAttackAt: security.lastAttackAt
+    lastAttackAt: Number(eventStats.lastEvent || 0)
   });
+});
+
+function csvCell(value) {
+  let text = String(value ?? "");
+  // Prevent spreadsheet formula execution in exported text fields.
+  if (/^[\s]*[=+\-@]/.test(text)) text = "'" + text;
+  return '"' + text.replace(/"/g, '""') + '"';
+}
+
+app.get("/api/admin/security/export.csv", adminOnly, (req, res) => {
+  const rows = db.prepare(`
+    SELECT id,detected_at,event_type,ip_hash,method,route,status_code,
+           request_count,user_agent,details
+    FROM security_events ORDER BY id DESC LIMIT 5000
+  `).all();
+  const columns = ["id","detected_at_utc","event_type","ip_hash","method","route","status_code","request_count","user_agent","details"];
+  const lines = [columns.join(",")];
+  for (const row of rows) {
+    lines.push([
+      row.id,
+      new Date(Number(row.detected_at) * 1000).toISOString(),
+      row.event_type,
+      row.ip_hash,
+      row.method,
+      row.route,
+      row.status_code,
+      row.request_count,
+      row.user_agent,
+      row.details
+    ].map(csvCell).join(","));
+  }
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", 'attachment; filename="iceman-security-events.csv"');
+  res.send("\uFEFF" + lines.join("\r\n"));
 });
 
 app.get("/api/admin/security", adminOnly, (req, res) => {
   const events = db.prepare(`
-    SELECT id,ip_hash,event_type,request_count,route,detected_at
-    FROM security_events ORDER BY id DESC LIMIT 100
+    SELECT id,ip_hash,event_type,request_count,route,detected_at,method,user_agent,status_code,details
+    FROM security_events ORDER BY id DESC LIMIT 200
   `).all();
   const now = Date.now();
   const activeSources = [];
@@ -618,36 +681,45 @@ app.get("/api/admin/security", adminOnly, (req, res) => {
       activeSources.push({ identifier, requests: item.count, suspicious: item.flagged });
     }
   }
+  const stats = db.prepare(`
+    SELECT COUNT(*) AS total,
+      COALESCE(SUM(CASE WHEN event_type='SUSPICIOUS_REQUEST_SPIKE' THEN 1 ELSE 0 END),0) AS suspicious,
+      COALESCE(MAX(detected_at),0) AS lastEvent
+    FROM security_events
+  `).get();
   res.setHeader("Cache-Control", "no-store");
   res.json({
-    suspiciousRequests: security.suspiciousRequests,
-    blockedRequests: security.blockedRequests,
-    totalEvents: security.totalEvents,
+    suspiciousRequests: Number(stats.suspicious || 0),
+    blockedRequests: 0,
+    totalEvents: Number(stats.total || 0),
     trackedSources: activeSources.length,
-    lastAttackAt: security.lastAttackAt,
+    lastAttackAt: Number(stats.lastEvent || 0),
     events,
     activeSources
   });
 });
 
-const cleanup = setInterval(() => {
-  const now = Date.now();
-  for (const [hash, item] of security.sources) {
-    if (now - item.started > SECURITY_WINDOW * 2) security.sources.delete(hash);
-  }
-  try {
-    db.prepare(`
-      DELETE FROM security_events
-      WHERE id NOT IN (SELECT id FROM security_events ORDER BY id DESC LIMIT 5000)
-    `).run();
-  } catch (err) {
-    console.error("Security cleanup failed:", err.message);
-  }
-}, 5 * 60 * 1000);
-cleanup.unref();
-
+// Repeated unknown API paths are recorded for review, but remain unblocked.
+const missingRouteCounts = new Map();
 app.use((req, res) => {
-  if (req.path.startsWith("/api/")) return res.status(404).json({ error: "API endpoint not found." });
+  if (req.path.startsWith("/api/")) {
+    const hash = hashAddress(req.ip || req.socket.remoteAddress);
+    const key = hash + ":" + req.path.slice(0, 180);
+    const now = Date.now();
+    let current = missingRouteCounts.get(key);
+    if (!current || now - current.started > 10 * 60 * 1000) {
+      current = { count: 0, started: now, logged: new Set() };
+      missingRouteCounts.set(key, current);
+    }
+    current.count++;
+    if ([5, 10, 20].includes(current.count) && !current.logged.has(current.count)) {
+      current.logged.add(current.count);
+      recordSecurityEvent(req, "REPEATED_UNKNOWN_API_ROUTE", current.count,
+        "Repeated requests to a non-existent API route; requests were not blocked.");
+    }
+    if (missingRouteCounts.size > 5000) missingRouteCounts.clear();
+    return res.status(404).json({ error: "API endpoint not found." });
+  }
   res.status(404).send("Page not found.");
 });
 
@@ -661,12 +733,31 @@ app.use((err, req, res, next) => {
   });
 });
 
+const cleanup = setInterval(() => {
+  const now = Date.now();
+  for (const [hash, item] of security.sources) {
+    if (now - item.started > SECURITY_WINDOW * 2) security.sources.delete(hash);
+  }
+  for (const [key, item] of missingRouteCounts) {
+    if (now - item.started > 10 * 60 * 1000) missingRouteCounts.delete(key);
+  }
+  try {
+    db.prepare(`
+      DELETE FROM security_events
+      WHERE id NOT IN (SELECT id FROM security_events ORDER BY id DESC LIMIT 5000)
+    `).run();
+  } catch (err) {
+    console.error("Security cleanup failed:", err.message);
+  }
+}, 5 * 60 * 1000);
+cleanup.unref();
+
 const server = app.listen(PORT, () => {
   console.log(`ICEMAN BOOK HUB running on port ${PORT}`);
   console.log(`Database directory: ${DATA}`);
   console.log(`Book storage directory: ${BOOKS}`);
   console.log(`Image storage directory: ${IMAGES}`);
-  console.log("Visitor accounts and security monitoring: enabled");
+  console.log("Visitor accounts and defensive security monitoring: enabled");
 });
 
 function shutdown() {
