@@ -73,6 +73,7 @@ async function load() {
   ]);
 
   config = settings || {};
+  if (config.webAdmin !== false) $(".admin-link")?.removeAttribute("hidden");
   books = Array.isArray(collection) ? collection : [];
 
   if ($("#year")) {
