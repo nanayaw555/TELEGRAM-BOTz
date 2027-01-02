@@ -22,6 +22,15 @@ A responsive digital notebook library with an admin PIN, PDF uploads, optional c
 - `CURRENCY`: defaults to GHS.
 - `PORT`: defaults to 3000.
 
+## Telegram bot
+1. In Telegram, message @BotFather, send `/newbot` and copy the token.
+2. Set `TELEGRAM_BOT_TOKEN` in your host's environment variables. Never put it in GitHub.
+3. Restart, send `/id` to your bot, and set that number as `TELEGRAM_ADMIN_CHAT_ID`.
+4. Set `SITE_URL` to your public `https://` address and restart.
+
+Commands: `/books` (everyone), `/stats` (you only). You also get security and purchase alerts.
+Run only one copy of the server per bot token.
+
 ## How it works
 - Upload a PDF notebook, optional JPG/PNG/WEBP cover, description/Readme, and price.
 - Price `0` makes the book free; visitors can download it immediately.
