@@ -106,10 +106,25 @@ for (const [name, type] of [
   }
 }
 
+// With the bot and your chat ID configured, admin and security live only in Telegram.
+const TELEGRAM_ADMIN = Boolean(process.env.TELEGRAM_BOT_TOKEN &&
+  /^\d+$/.test(process.env.TELEGRAM_ADMIN_CHAT_ID || ""));
+const siteUrl = String(process.env.SITE_URL || process.env.RENDER_EXTERNAL_URL || "").replace(/\/+$/, "");
 const telegram = startTelegram({
   db,
-  siteUrl: process.env.SITE_URL || "",
-  currency: process.env.CURRENCY || "GHS"
+  siteUrl,
+  currency: process.env.CURRENCY || "GHS",
+  BOOKS,
+  IMAGES,
+  removeStoredFile,
+  getStatus: () => ({
+    blocked: security.blockedRequests,
+    requestsPerMinute: traffic.requestTimes.filter(t => t >= Date.now() - 60000).length,
+    uptime: Math.floor(process.uptime()),
+    sources: [...security.sources]
+      .filter(([, item]) => Date.now() - item.started <= SECURITY_WINDOW)
+      .sort((a, b) => b[1].count - a[1].count)
+  })
 });
 
 const sessionSecret = process.env.SESSION_SECRET || crypto.randomBytes(48).toString("hex");
@@ -285,6 +300,17 @@ app.post("/api/visitor/heartbeat", (req, res) => {
   }
 });
 
+if (TELEGRAM_ADMIN) {
+  app.use((req, res, next) => {
+    let target = req.path;
+    try { target = decodeURIComponent(target); } catch {}
+    target = path.posix.normalize(target).toLowerCase();
+    if (!/^\/(admin|security|api\/admin)/.test(target)) return next();
+    recordSecurityEvent(req, "ADMIN_PAGE_PROBE", 1, "Someone tried to open the removed web admin.");
+    res.status(404).send("Page not found.");
+  });
+}
+
 app.use(express.static(path.join(ROOT, "public")));
 app.use("/uploads/images", express.static(IMAGES, { fallthrough: false }));
 
@@ -358,6 +384,7 @@ function regenerateSession(req, values, callback) {
 
 // Public configuration and catalogue.
 app.get("/api/config", (req, res) => res.json({
+  webAdmin: !TELEGRAM_ADMIN,
   currency: process.env.CURRENCY || "GHS",
   whatsapp: process.env.WHATSAPP_NUMBER || ""
 }));
