@@ -1,3 +1,4 @@
+"use strict";
 
 const $ = selector => document.querySelector(selector);
 
@@ -8,7 +9,7 @@ const safe = value =>
     ">": "&gt;",
     '"': "&quot;",
     "'": "&#39;"
-  }[char]));
+  })[char]);
 
 const api = async (url, options = {}) => {
   const response = await fetch(url, {
@@ -37,10 +38,14 @@ const api = async (url, options = {}) => {
 let dashboardTimer = null;
 let refreshing = false;
 let securityRefreshing = false;
+let loginBusy = false;
+let uploadBusy = false;
+
+// GENERAL HELPERS
 
 function setText(selector, value) {
   const element = $(selector);
-  if (element) element.textContent = value;
+  if (element) element.textContent = String(value ?? "");
 }
 
 function setHTML(selector, value) {
@@ -52,16 +57,14 @@ function formatBytes(bytes) {
   const value = Number(bytes) || 0;
 
   if (value < 1024) return `${value} B`;
-
-  if (value < 1024 * 1024) {
+  if (value < 1024 ** 2) {
     return `${(value / 1024).toFixed(2)} KB`;
   }
-
-  if (value < 1024 * 1024 * 1024) {
-    return `${(value / (1024 * 1024)).toFixed(2)} MB`;
+  if (value < 1024 ** 3) {
+    return `${(value / 1024 ** 2).toFixed(2)} MB`;
   }
 
-  return `${(value / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  return `${(value / 1024 ** 3).toFixed(2)} GB`;
 }
 
 function formatDate(value) {
@@ -69,23 +72,27 @@ function formatDate(value) {
 
   const date = new Date(value);
 
-  if (Number.isNaN(date.getTime())) {
-    return String(value);
-  }
-
-  return date.toLocaleString();
+  return Number.isNaN(date.getTime())
+    ? String(value)
+    : date.toLocaleString();
 }
 
 function formatEventType(type) {
   const labels = {
-    suspicious_traffic: "Suspicious traffic spike",
-    rate_limit: "Rate-limit event"
+    suspicious_traffic: "Suspicious traffic pattern",
+    rate_limit: "Recorded rate-limit event",
+    failed_login: "Failed login attempt",
+    unknown_route: "Unknown route request"
   };
 
   return labels[type] || String(type || "Security event");
 }
 
-// UPDATE DASHBOARD STATISTICS
+function showMessage(selector, message) {
+  setText(selector, message);
+}
+
+// DASHBOARD STATISTICS
 
 async function updateDashboard() {
   const data = await api("/api/admin/dashboard");
@@ -139,22 +146,13 @@ async function updateDashboard() {
 
   const memory = data.memoryUsage || {};
 
-  setText(
-    "#memoryUsage",
-    formatBytes(memory.heapUsed || 0)
-  );
-
-  setText(
-    "#totalMemory",
-    formatBytes(memory.heapTotal || 0)
-  );
+  setText("#memoryUsage", formatBytes(memory.heapUsed));
+  setText("#totalMemory", formatBytes(memory.heapTotal));
 
   setText(
     "#dashboardUpdated",
-    "Last updated: " + new Date().toLocaleTimeString()
+    new Date().toLocaleTimeString()
   );
-
-  // Support alternative dashboard IDs.
 
   setText("#onlineCount", stats.onlineVisitors);
   setText("#offlineCount", stats.offlineVisitors);
@@ -173,25 +171,10 @@ async function updateSecurity() {
   try {
     const data = await api("/api/admin/security");
 
-    setText(
-      "#suspiciousRequests",
-      data.suspiciousRequests ?? 0
-    );
-
-    setText(
-      "#blockedRequests",
-      data.blockedRequests ?? 0
-    );
-
-    setText(
-      "#securityEvents",
-      data.totalEvents ?? 0
-    );
-
-    setText(
-      "#trackedSources",
-      data.trackedSources ?? 0
-    );
+    setText("#suspiciousRequests", data.suspiciousRequests ?? 0);
+    setText("#blockedRequests", data.blockedRequests ?? 0);
+    setText("#securityEvents", data.totalEvents ?? 0);
+    setText("#trackedSources", data.trackedSources ?? 0);
 
     setText(
       "#lastAttackAt",
@@ -200,8 +183,8 @@ async function updateSecurity() {
         : "No suspicious activity recorded."
     );
 
-    renderSecurityEvents(data.events || []);
-    renderSecuritySources(data.activeSources || []);
+    renderSecurityEvents(data.events);
+    renderSecuritySources(data.activeSources);
 
   } catch (error) {
     console.error("Security monitoring error:", error);
@@ -213,7 +196,7 @@ async function updateSecurity() {
 
     setHTML(
       "#securitySourcesList",
-      '<p class="hint">Traffic source information is currently unavailable.</p>'
+      '<p class="hint">Traffic source information unavailable.</p>'
     );
 
   } finally {
@@ -221,7 +204,7 @@ async function updateSecurity() {
   }
 }
 
-// DISPLAY SECURITY EVENTS
+// SECURITY EVENT LIST
 
 function renderSecurityEvents(events) {
   if (!Array.isArray(events) || events.length === 0) {
@@ -235,40 +218,36 @@ function renderSecurityEvents(events) {
 
   setHTML(
     "#securityEventsList",
-    events.map(event => {
-      const eventType = formatEventType(event.event_type);
+    events.map(event => `
+      <div class="admin-book">
+        <div>
+          <b>${safe(formatEventType(event.event_type))}</b>
 
-      return `
-        <div class="admin-book">
-          <div>
-            <b>${safe(eventType)}</b>
+          <p>
+            Requests recorded:
+            ${safe(event.request_count ?? 0)}
+          </p>
 
-            <p>
-              Requests recorded:
-              ${safe(event.request_count ?? 0)}
-            </p>
+          <p>
+            Route:
+            ${safe(event.route || "Not specified")}
+          </p>
 
-            <p>
-              Route:
-              ${safe(event.route || "Not specified")}
-            </p>
+          <p>
+            Source identifier:
+            <code>${safe(event.ip_hash || "Unavailable")}</code>
+          </p>
 
-            <p>
-              Source identifier:
-              <code>${safe(event.ip_hash || "Unavailable")}</code>
-            </p>
-
-            <p class="hint">
-              Detected: ${safe(formatDate(event.detected_at))}
-            </p>
-          </div>
+          <p class="hint">
+            Detected: ${safe(formatDate(event.detected_at))}
+          </p>
         </div>
-      `;
-    }).join("")
+      </div>
+    `).join("")
   );
 }
 
-// DISPLAY TRACKED TRAFFIC SOURCES
+// TRAFFIC SOURCE LIST
 
 function renderSecuritySources(sources) {
   if (!Array.isArray(sources) || sources.length === 0) {
@@ -321,10 +300,18 @@ async function refresh() {
   refreshing = true;
 
   try {
-    const [requests, books] = await Promise.all([
+    const [requestData, bookData] = await Promise.all([
       api("/api/admin/requests"),
       api("/api/admin/books")
     ]);
+
+    const requests = Array.isArray(requestData)
+      ? requestData
+      : [];
+
+    const books = Array.isArray(bookData)
+      ? bookData
+      : [];
 
     setHTML(
       "#requests",
@@ -347,14 +334,18 @@ async function refresh() {
               <div class="actions">
                 <button
                   class="approve"
-                  onclick="approve(${Number(item.id)})"
+                  type="button"
+                  data-action="approve"
+                  data-id="${Number(item.id)}"
                 >
                   Already paid ✓
                 </button>
 
                 <button
                   class="reject"
-                  onclick="rejectReq(${Number(item.id)})"
+                  type="button"
+                  data-action="reject"
+                  data-id="${Number(item.id)}"
                 >
                   Reject
                 </button>
@@ -377,14 +368,15 @@ async function refresh() {
                 ${Number(book.price) > 0
                   ? safe(book.price) + " GHS"
                   : "Free"}
-                ·
-                ${safe(String(book.description || "").slice(0, 100))}
+                · ${safe(String(book.description || "").slice(0, 100))}
               </p>
             </div>
 
             <button
               class="reject"
-              onclick="removeBook(${Number(book.id)})"
+              type="button"
+              data-action="delete-book"
+              data-id="${Number(book.id)}"
             >
               Delete
             </button>
@@ -398,7 +390,7 @@ async function refresh() {
   }
 }
 
-// COMPLETE DASHBOARD REFRESH
+// FULL DASHBOARD REFRESH
 
 async function fullRefresh() {
   const results = await Promise.allSettled([
@@ -415,10 +407,7 @@ async function fullRefresh() {
         "Security monitoring"
       ];
 
-      console.error(
-        `${names[index]} refresh failed:`,
-        result.reason
-      );
+      console.error(`${names[index]} refresh failed:`, result.reason);
     }
   });
 }
@@ -437,45 +426,19 @@ async function showDash() {
 
   dashboardTimer = setInterval(() => {
     fullRefresh().catch(error => {
-      console.error("Automatic dashboard refresh failed:", error);
+      console.error("Automatic refresh failed:", error);
     });
   }, 10000);
 }
 
-// MANUAL SECURITY REFRESH
-
-$("#refreshSecurity")?.addEventListener("click", async event => {
-  const button = event.currentTarget;
-  const oldText = button.textContent;
-
-  button.disabled = true;
-  button.textContent = "Refreshing...";
-
-  try {
-    await updateSecurity();
-  } finally {
-    button.disabled = false;
-    button.textContent = oldText;
-  }
-});
-
-// MANUAL DASHBOARD REFRESH
-
-$("#refreshDashboard")?.addEventListener("click", async () => {
-  try {
-    await fullRefresh();
-  } catch (error) {
-    console.error("Manual refresh failed:", error);
-  }
-});
-
-// APPROVE PURCHASE
+// PURCHASE APPROVAL
 
 async function approve(id) {
   try {
-    const data = await api(`/api/admin/requests/${id}/approve`, {
-      method: "POST"
-    });
+    const data = await api(
+      `/api/admin/requests/${Number(id)}/approve`,
+      { method: "POST" }
+    );
 
     alert("Request approved successfully.");
 
@@ -494,15 +457,16 @@ async function approve(id) {
   }
 }
 
-// REJECT PURCHASE
+// PURCHASE REJECTION
 
 async function rejectReq(id) {
   if (!confirm("Reject this purchase request?")) return;
 
   try {
-    await api(`/api/admin/requests/${id}/reject`, {
-      method: "POST"
-    });
+    await api(
+      `/api/admin/requests/${Number(id)}/reject`,
+      { method: "POST" }
+    );
 
     await fullRefresh();
 
@@ -517,12 +481,12 @@ async function removeBook(id) {
   if (!confirm("Delete this notebook permanently?")) return;
 
   try {
-    await api(`/api/admin/books/${id}`, {
-      method: "DELETE"
-    });
+    await api(
+      `/api/admin/books/${Number(id)}`,
+      { method: "DELETE" }
+    );
 
     await fullRefresh();
-
     alert("Notebook deleted successfully.");
 
   } catch (error) {
@@ -530,17 +494,59 @@ async function removeBook(id) {
   }
 }
 
-// ADMIN LOGIN
+// DASHBOARD BUTTON EVENT HANDLING
+
+$("#requests")?.addEventListener("click", event => {
+  const target = event.target;
+
+  if (!(target instanceof Element)) return;
+
+  const button = target.closest("[data-action]");
+
+  if (!button) return;
+
+  const id = Number(button.dataset.id);
+
+  if (!Number.isSafeInteger(id) || id <= 0) return;
+
+  if (button.dataset.action === "approve") {
+    approve(id);
+  } else if (button.dataset.action === "reject") {
+    rejectReq(id);
+  }
+});
+
+$("#adminBooks")?.addEventListener("click", event => {
+  const target = event.target;
+
+  if (!(target instanceof Element)) return;
+
+  const button = target.closest('[data-action="delete-book"]');
+
+  if (!button) return;
+
+  const id = Number(button.dataset.id);
+
+  if (!Number.isSafeInteger(id) || id <= 0) return;
+
+  removeBook(id);
+});
+
+// LOGIN
 
 $("#loginForm")?.addEventListener("submit", async event => {
   event.preventDefault();
 
-  const button = event.target.querySelector(
-    'button[type="submit"], button'
-  );
+  if (loginBusy) return;
+
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+
+  if (!button) return;
 
   const oldText = button.textContent;
 
+  loginBusy = true;
   button.disabled = true;
   button.textContent = "Checking...";
 
@@ -551,7 +557,7 @@ $("#loginForm")?.addEventListener("submit", async event => {
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        pin: new FormData(event.target).get("pin")
+        pin: new FormData(form).get("pin")
       })
     });
 
@@ -561,6 +567,7 @@ $("#loginForm")?.addEventListener("submit", async event => {
     alert("Login failed: " + error.message);
 
   } finally {
+    loginBusy = false;
     button.disabled = false;
     button.textContent = oldText;
   }
@@ -571,9 +578,13 @@ $("#loginForm")?.addEventListener("submit", async event => {
 $("#uploadForm")?.addEventListener("submit", async event => {
   event.preventDefault();
 
-  const form = event.target;
-  const button = form.querySelector("button");
+  if (uploadBusy) return;
+
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
   const message = $("#uploadMsg");
+
+  if (!button || !message) return;
 
   const oldText = button.textContent;
 
@@ -595,7 +606,6 @@ $("#uploadForm")?.addEventListener("submit", async event => {
   if (!title || !description || !bookFile) {
     message.textContent =
       "Please enter the notebook details and select a PDF.";
-
     return;
   }
 
@@ -611,9 +621,7 @@ $("#uploadForm")?.addEventListener("submit", async event => {
   }
 
   if (bookFile.size > 25 * 1024 * 1024) {
-    message.textContent =
-      "The PDF is too large. Maximum size is 25 MB.";
-
+    message.textContent = "The PDF is too large. Maximum size is 25 MB.";
     return;
   }
 
@@ -625,16 +633,12 @@ $("#uploadForm")?.addEventListener("submit", async event => {
     ];
 
     if (!allowedTypes.includes(coverFile.type)) {
-      message.textContent =
-        "Cover must be JPG, PNG or WEBP.";
-
+      message.textContent = "Cover must be JPG, PNG or WEBP.";
       return;
     }
 
     if (coverFile.size > 25 * 1024 * 1024) {
-      message.textContent =
-        "The cover image is too large.";
-
+      message.textContent = "The cover image is too large.";
       return;
     }
   }
@@ -644,11 +648,11 @@ $("#uploadForm")?.addEventListener("submit", async event => {
     return;
   }
 
+  uploadBusy = true;
   button.disabled = true;
   button.textContent = "Publishing...";
 
-  message.textContent =
-    "Uploading your notebook. Please wait...";
+  message.textContent = "Uploading your notebook. Please wait...";
 
   try {
     const result = await api("/api/admin/books", {
@@ -664,9 +668,41 @@ $("#uploadForm")?.addEventListener("submit", async event => {
     await fullRefresh();
 
   } catch (error) {
-    message.textContent =
-      "Publishing failed: " + error.message;
+    message.textContent = "Publishing failed: " + error.message;
 
+  } finally {
+    uploadBusy = false;
+    button.disabled = false;
+    button.textContent = oldText;
+  }
+});
+
+// MANUAL REFRESH BUTTONS
+
+$("#refreshSecurity")?.addEventListener("click", async event => {
+  const button = event.currentTarget;
+  const oldText = button.textContent;
+
+  button.disabled = true;
+  button.textContent = "Refreshing...";
+
+  try {
+    await updateSecurity();
+  } finally {
+    button.disabled = false;
+    button.textContent = oldText;
+  }
+});
+
+$("#refreshDashboard")?.addEventListener("click", async event => {
+  const button = event.currentTarget;
+  const oldText = button.textContent;
+
+  button.disabled = true;
+  button.textContent = "Refreshing...";
+
+  try {
+    await fullRefresh();
   } finally {
     button.disabled = false;
     button.textContent = oldText;
@@ -676,6 +712,8 @@ $("#uploadForm")?.addEventListener("submit", async event => {
 // LOGOUT
 
 $("#logout")?.addEventListener("click", async () => {
+  if (!confirm("Are you sure you want to log out?")) return;
+
   if (dashboardTimer) {
     clearInterval(dashboardTimer);
     dashboardTimer = null;
@@ -693,7 +731,7 @@ $("#logout")?.addEventListener("click", async () => {
   }
 });
 
-// CHECK ADMIN SESSION
+// CHECK EXISTING ADMIN SESSION
 
 api("/api/admin/session")
   .then(data => {
@@ -705,8 +743,11 @@ api("/api/admin/session")
     console.error("Session check failed:", error);
   });
 
-// MAKE FUNCTIONS AVAILABLE TO HTML BUTTONS
+// CLEAN UP AUTOMATIC REFRESH
 
-window.approve = approve;
-window.rejectReq = rejectReq;
-window.removeBook = removeBook;
+window.addEventListener("pagehide", () => {
+  if (dashboardTimer) {
+    clearInterval(dashboardTimer);
+    dashboardTimer = null;
+  }
+});
