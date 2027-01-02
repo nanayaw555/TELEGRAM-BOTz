@@ -113,20 +113,9 @@ function renderBooks() {
     const price = Number(book.price) || 0;
     const hasCover = Boolean(book.cover);
 
-    const cover = hasCover
-      ? `
-        <img
-          src="/uploads/images/${encodeURIComponent(book.cover)}"
-          alt="Cover of ${esc(book.title)}"
-          loading="lazy"
-          data-book-cover
-        >
-      `
-      : `
-        <div class="book-placeholder" aria-hidden="true">
-          ▣
-        </div>
-      `;
+    const front = hasCover
+      ? `<img src="/uploads/images/${encodeURIComponent(book.cover)}" alt="Cover of ${esc(book.title)}" loading="lazy" data-book-cover>`
+      : `<div class="cover-title">${esc(book.title)}</div>`;
 
     const action = price > 0
       ? `
@@ -150,8 +139,13 @@ function renderBooks() {
 
     return `
       <article class="book">
-        <div class="cover ${hasCover ? "" : "no-cover"}">
-          ${cover}
+        <div class="cover">
+          <div class="book3d">
+            <div class="back"></div>
+            <div class="spine"></div>
+            <div class="pages"></div>
+            <div class="front">${front}</div>
+          </div>
         </div>
 
         <div class="book-body">
@@ -182,18 +176,12 @@ if (booksContainer) {
       image instanceof HTMLImageElement &&
       image.matches("[data-book-cover]")
     ) {
-      const cover = image.closest(".cover");
-
+      const front = image.closest(".front");
+      const title = document.createElement("div");
+      title.className = "cover-title";
+      title.textContent = image.alt.replace(/^Cover of /, "");
       image.remove();
-
-      if (cover) {
-        cover.classList.add("no-cover");
-        cover.innerHTML = `
-          <div class="book-placeholder" aria-hidden="true">
-            ▣
-          </div>
-        `;
-      }
+      front?.append(title);
     }
   }, true);
 }
