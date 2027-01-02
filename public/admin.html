@@ -1,98 +1,519 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#071321">
-  <meta name="description" content="Private ICEMAN BOOK HUB security operations console.">
-  <title>Security Operations | ICEMAN BOOK HUB</title>
+  <meta name="description" content="Private ICEMAN BOOK HUB administration dashboard.">
+
+  <title>Admin Dashboard | ICEMAN BOOK HUB</title>
+
   <link rel="stylesheet" href="/style.css">
-  <link rel="stylesheet" href="/security.style.css">
 </head>
-<body class="admin-page security-page">
+
+<body class="admin-page">
+
   <nav aria-label="Main navigation">
-    <a class="brand" href="/">❄ ICEMAN <span>SECURITY OPERATIONS</span></a>
-    <a class="admin-link" href="/">View website ↗</a>
+    <a class="brand" href="/">
+      ❄ ICEMAN <span>BOOK HUB</span>
+    </a>
+
+    <a class="admin-link" href="/">
+      View website ↗
+    </a>
   </nav>
 
-  <main class="admin-wrap security-wrap">
-    <header class="admin-heading security-heading">
-      <small>PRIVATE CONTROL ROOM // DEFENSIVE MONITORING</small>
-      <h1>Security operations</h1>
-      <p>Application health, security events and unusual traffic patterns.</p>
+  <main class="admin-wrap">
+
+    <header class="admin-heading">
+      <small>PRIVATE CONTROL ROOM</small>
+      <h1>Admin dashboard</h1>
+      <p>Manage your library, visitors and website activity.</p>
     </header>
 
-    <section id="loginPanel" class="panel narrow security-login">
-      <h2>Administrator access</h2>
-      <p>Enter your private PIN to open the security console.</p>
+    <!-- ADMIN LOGIN -->
+
+    <section id="loginPanel" class="panel narrow">
+      <h2>Admin access</h2>
+      <p>Enter your private PIN to continue.</p>
+
       <form id="loginForm">
         <label for="adminPin">Admin PIN</label>
-        <input id="adminPin" name="pin" type="password" autocomplete="current-password" required maxlength="128" placeholder="Enter your admin PIN">
-        <button class="cta full" type="submit">Unlock security console</button>
+
+        <input
+          id="adminPin"
+          name="pin"
+          type="password"
+          autocomplete="current-password"
+          required
+          placeholder="Enter your admin PIN"
+        >
+
+        <button class="cta full" type="submit">
+          Unlock dashboard
+        </button>
       </form>
-      <p id="loginMessage" class="hint" role="status" aria-live="polite"></p>
     </section>
 
-    <div id="dashboard" class="hidden security-console">
-      <section class="security-toolbar">
+    <!-- ADMIN DASHBOARD -->
+
+    <div id="dashboard" class="hidden">
+
+      <div class="dash-top">
         <div>
-          <span class="security-live-indicator">MONITORING ACTIVE</span>
-          <p class="hint">Last updated: <span id="securityUpdated">Waiting for data...</span></p>
+          <h2>Control centre</h2>
+          <p class="hint">Your website overview and management tools.</p>
+          <p class="hint">
+            Last updated: <span id="dashboardUpdated">Waiting...</span>
+          </p>
         </div>
+
         <div class="actions">
-          <button id="refreshSecurity" class="outline" type="button">↻ Refresh</button>
-          <button id="exportSecurity" class="outline" type="button">↓ Export CSV</button>
-          <button id="logout" class="reject" type="button">Log out</button>
+          <button
+            id="refreshDashboard"
+            class="outline"
+            type="button"
+          >
+            ↻ Refresh
+          </button>
+
+          <button
+            id="logout"
+            class="reject"
+            type="button"
+          >
+            Log out
+          </button>
+        </div>
+      </div>
+
+      <!-- VISITOR STATISTICS -->
+
+      <section class="panel">
+        <h3>❄ Visitor analytics</h3>
+
+        <p class="hint">
+          Overview of visitors and activity recorded by your website.
+        </p>
+
+        <div class="upload-grid">
+
+          <div>
+            <div class="admin-book">
+              <div>
+                <b>Online visitors</b>
+                <p>Recently active visitor sessions</p>
+                <h2 id="onlineVisitors">0</h2>
+              </div>
+            </div>
+
+            <div class="admin-book">
+              <div>
+                <b>Offline visitors</b>
+                <p>Visitors not recently active</p>
+                <h2 id="offlineVisitors">0</h2>
+              </div>
+            </div>
+
+            <div class="admin-book">
+              <div>
+                <b>Total visitors</b>
+                <p>Recorded unique visitor sessions</p>
+                <h2 id="totalVisitors">0</h2>
+              </div>
+            </div>
+
+            <div class="admin-book">
+              <div>
+                <b>Today's visitors</b>
+                <p>Visitors recorded today</p>
+                <h2 id="todayVisitors">0</h2>
+              </div>
+            </div>
+
+            <div class="admin-book">
+              <div>
+                <b>Monthly visitors</b>
+                <p>Visitors recorded this month</p>
+                <h2 id="monthlyVisitors">0</h2>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="admin-book">
+              <div>
+                <b>Total page views</b>
+                <p>Pages viewed on your website</p>
+                <h2 id="pageViews">0</h2>
+              </div>
+            </div>
+
+            <div class="admin-book">
+              <div>
+                <b>Registered users</b>
+                <p id="registeredUsers">
+                  Registration not implemented
+                </p>
+              </div>
+            </div>
+
+            <div class="admin-book">
+              <div>
+                <b>Total published books</b>
+                <p>Books in your library</p>
+                <h2 id="totalBooks">0</h2>
+              </div>
+            </div>
+
+            <div class="admin-book">
+              <div>
+                <b>Total purchase requests</b>
+                <p>All submitted requests</p>
+                <h2 id="totalRequests">0</h2>
+              </div>
+            </div>
+          </div>
+
         </div>
       </section>
 
-      <section class="panel security-panel" aria-labelledby="overviewTitle">
-        <h2 id="overviewTitle">Threat overview</h2>
-        <p class="hint">These counters describe recorded application activity. A flagged pattern is an alert for review, not proof of an attack or a person's identity.</p>
-        <div class="security-metrics">
-          <article class="admin-book"><div><b>Suspicious events</b><h2 id="suspiciousRequests">0</h2><p>Flagged request patterns</p></div></article>
-          <article class="admin-book"><div><b>Total security events</b><h2 id="securityEvents">0</h2><p>Events retained by the server</p></div></article>
-          <article class="admin-book"><div><b>Active traffic sources</b><h2 id="trackedSources">0</h2><p>Recent hashed identifiers</p></div></article>
-          <article class="admin-book"><div><b>Blocked requests</b><h2 id="blockedRequests">0</h2><p>Blocking is not implemented</p></div></article>
-        </div>
-        <div class="admin-book"><div><b>Most recent security event</b><p id="lastAttackAt">No security events recorded.</p></div></div>
-      </section>
+      <!-- PURCHASE STATISTICS -->
 
-      <section class="panel security-panel" aria-labelledby="healthTitle">
-        <h2 id="healthTitle">Application health</h2>
-        <div class="security-metrics">
-          <article class="admin-book"><div><b>Server status</b><h3 id="serverStatus">Checking...</h3></div></article>
-          <article class="admin-book"><div><b>Database status</b><h3 id="databaseStatus">Checking...</h3></div></article>
-          <article class="admin-book"><div><b>Requests per minute</b><h2 id="requestRate">—</h2></div></article>
-          <article class="admin-book"><div><b>Average response time</b><h2 id="averageResponseTime">—</h2></div></article>
-          <article class="admin-book"><div><b>Server uptime</b><h3 id="uptime">—</h3></div></article>
-          <article class="admin-book"><div><b>Memory usage</b><h3 id="memoryUsage">—</h3><p>Total heap: <span id="totalMemory">—</span></p></div></article>
-        </div>
-        <p class="hint">Traffic figures are measurements recorded by this Node.js process. They are not an internet speed test.</p>
-      </section>
+      <section class="panel">
+        <h3>Purchase overview</h3>
 
-      <section class="panel security-panel" aria-labelledby="checksTitle">
-        <h2 id="checksTitle">Read-only system checks</h2>
-        <p class="hint">These checks confirm that the dashboard can reach its existing monitoring endpoints. They do not perform penetration testing.</p>
-        <div id="securityChecks" class="security-check-list" aria-live="polite">
-          <p class="hint">Waiting for checks...</p>
+        <div class="upload-grid">
+
+          <div class="admin-book">
+            <div>
+              <b>Pending requests</b>
+              <h2 id="pendingRequests">0</h2>
+            </div>
+          </div>
+
+          <div class="admin-book">
+            <div>
+              <b>Approved requests</b>
+              <h2 id="approvedRequests">0</h2>
+            </div>
+          </div>
+
+          <div class="admin-book">
+            <div>
+              <b>Rejected requests</b>
+              <h2 id="rejectedRequests">0</h2>
+            </div>
+          </div>
+
         </div>
       </section>
 
-      <section class="panel security-panel" aria-labelledby="eventsTitle">
-        <h2 id="eventsTitle">Recent security events</h2>
-        <div id="securityEventsList" aria-live="polite"><p class="hint">Loading security events...</p></div>
+      <!-- SERVER MONITORING -->
+
+      <section class="panel">
+        <h3>⚡ Server monitoring</h3>
+
+        <p class="hint">
+          Monitor server performance and recorded network traffic.
+        </p>
+
+        <p>
+          <b>Server status:</b>
+          <span id="serverStatus" aria-live="polite">
+            Waiting for data...
+          </span>
+        </p>
+
+        <div class="upload-grid">
+
+          <div>
+            <div class="admin-book">
+              <div>
+                <b>Server uptime</b>
+                <h2 id="uptime">--</h2>
+              </div>
+            </div>
+
+            <div class="admin-book">
+              <div>
+                <b>Requests per minute</b>
+                <h2 id="requestRate">0</h2>
+              </div>
+            </div>
+
+            <div class="admin-book">
+              <div>
+                <b>Total requests handled</b>
+                <h2 id="totalRequestsHandled">0</h2>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="admin-book">
+              <div>
+                <b>Incoming traffic</b>
+                <h2 id="incomingBytes">0</h2>
+              </div>
+            </div>
+
+            <div class="admin-book">
+              <div>
+                <b>Outgoing traffic</b>
+                <h2 id="outgoingBytes">0</h2>
+              </div>
+            </div>
+
+            <div class="admin-book">
+              <div>
+                <b>Average response time</b>
+                <h2 id="averageResponseTime">0</h2>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="admin-book">
+          <div>
+            <b>Database health</b>
+            <p id="databaseStatus">Checking database...</p>
+          </div>
+        </div>
+
+        <div class="admin-book">
+          <div>
+            <b>Server memory usage</b>
+            <h2 id="memoryUsage">--</h2>
+            <p>
+              Total memory: <span id="totalMemory">--</span>
+            </p>
+          </div>
+        </div>
+
+        <p class="hint">
+          Traffic figures are server-recorded request measurements.
+          They are not a live internet speed test.
+        </p>
       </section>
 
-      <section class="panel security-panel" aria-labelledby="sourcesTitle">
-        <h2 id="sourcesTitle">Traffic source overview</h2>
-        <p class="hint">Sources are shown as keyed hashes. Raw IP addresses are not displayed.</p>
-        <div id="securitySourcesList" aria-live="polite"><p class="hint">Loading traffic sources...</p></div>
+      <!-- SECURITY AND TRAFFIC MONITORING -->
+
+      <section class="panel" id="securityPanel">
+
+        <h3>🛡 Security & traffic monitoring</h3>
+
+        <p class="hint">
+          Review unusual request patterns and suspicious activity
+          recorded by the website. Alerts are indicators for review,
+          not confirmation of an attack or a person's identity.
+        </p>
+
+        <div class="upload-grid">
+
+          <div class="admin-book">
+            <div>
+              <b>Suspicious traffic events</b>
+              <h2 id="suspiciousRequests">0</h2>
+              <p>Flagged request patterns</p>
+            </div>
+          </div>
+
+          <div class="admin-book">
+            <div>
+              <b>Recorded blocked responses</b>
+              <h2 id="blockedRequests">0</h2>
+              <p>Legacy counter, if reported by the server</p>
+            </div>
+          </div>
+
+          <div class="admin-book">
+            <div>
+              <b>Total security events</b>
+              <h2 id="securityEvents">0</h2>
+            </div>
+          </div>
+
+          <div class="admin-book">
+            <div>
+              <b>Tracked traffic sources</b>
+              <h2 id="trackedSources">0</h2>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="admin-book">
+          <div>
+            <b>Most recent suspicious activity</b>
+            <p id="lastAttackAt">
+              No suspicious activity recorded.
+            </p>
+          </div>
+        </div>
+
+        <h3>Recent security events</h3>
+
+        <div id="securityEventsList" aria-live="polite">
+          <p class="hint">Security events will appear here.</p>
+        </div>
+
+        <h3>Traffic source overview</h3>
+
+        <p class="hint">
+          Sources are displayed using privacy-preserving hashed
+          identifiers, not raw IP addresses.
+        </p>
+
+        <div id="securitySourcesList" aria-live="polite">
+          <p class="hint">
+            Traffic source information will appear here.
+          </p>
+        </div>
+
+        <p class="hint">
+          This application-level monitoring records selected unusual
+          request patterns. It does not automatically block IP addresses
+          or apply rate limits, and cannot independently prevent
+          large distributed denial-of-service attacks.
+        </p>
+
+        <button
+          id="refreshSecurity"
+          class="outline"
+          type="button"
+        >
+          ↻ Refresh security data
+        </button>
+
       </section>
 
-      <p class="security-disclaimer">Monitoring only: this application records selected unusual request patterns. It does not automatically block IP addresses, replace a firewall or CDN, or independently prevent distributed denial-of-service attacks.</p>
+      <!-- UPLOAD BOOK -->
+
+      <section class="panel">
+        <h3>＋ Upload a notebook</h3>
+
+        <form
+          id="uploadForm"
+          class="upload-grid"
+          enctype="multipart/form-data"
+        >
+
+          <div>
+            <label for="bookTitle">Notebook title</label>
+
+            <input
+              id="bookTitle"
+              name="title"
+              required
+              maxlength="200"
+              placeholder="e.g. Biology notes"
+            >
+
+            <label for="bookDescription">
+              Description / Readme
+            </label>
+
+            <textarea
+              id="bookDescription"
+              name="description"
+              required
+              rows="5"
+              placeholder="Explain what readers will learn..."
+            ></textarea>
+
+            <label for="bookPrice">
+              Price (0 means free)
+            </label>
+
+            <input
+              id="bookPrice"
+              name="price"
+              type="number"
+              min="0"
+              step="0.01"
+              value="0"
+              required
+            >
+          </div>
+
+          <div>
+            <label for="bookFile">Notebook file (PDF)</label>
+
+            <input
+              id="bookFile"
+              name="book"
+              type="file"
+              accept="application/pdf,.pdf"
+              required
+            >
+
+            <label for="bookCover">
+              Cover picture (optional)
+            </label>
+
+            <input
+              id="bookCover"
+              name="cover"
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+            >
+
+            <p class="hint">
+              Upload your PDF and an optional cover picture.
+              Your description will appear as the book's Readme.
+            </p>
+
+            <button class="cta full" type="submit">
+              Publish notebook ↗
+            </button>
+          </div>
+
+        </form>
+
+        <div
+          id="uploadMsg"
+          class="notice"
+          role="status"
+          aria-live="polite"
+        ></div>
+      </section>
+
+      <!-- PURCHASE REQUESTS -->
+
+      <section class="panel">
+        <h3>Purchase requests</h3>
+
+        <p class="hint">
+          Review submitted requests and update their status.
+        </p>
+
+        <div id="requests" aria-live="polite">
+          <p class="hint">Loading purchase requests...</p>
+        </div>
+      </section>
+
+      <!-- PUBLISHED BOOKS -->
+
+      <section class="panel">
+        <h3>Published notebooks</h3>
+
+        <p class="hint">
+          View and manage the notebooks currently available
+          on your website.
+        </p>
+
+        <div id="adminBooks" aria-live="polite">
+          <p class="hint">Loading published notebooks...</p>
+        </div>
+      </section>
+
     </div>
+
   </main>
+
   <script src="/admin.js" defer></script>
+
 </body>
 </html>
