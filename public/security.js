@@ -183,8 +183,7 @@
     setText("suspiciousRequests", data.suspiciousRequests, "0");
     setText("trackedSources", data.trackedSources, "0");
 
-    // The current backend does not implement request blocking.
-    setText("blockedRequests", "0");
+    setText("blockedRequests", data.blockedRequests, "0");
   }
 
   function getEventSeverity(event) {
