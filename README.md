@@ -28,7 +28,8 @@ A responsive digital notebook library with an admin PIN, PDF uploads, optional c
 3. Restart, send `/id` to your bot, and set that number as `TELEGRAM_ADMIN_CHAT_ID`.
 4. Set `SITE_URL` to your public `https://` address and restart.
 
-Commands: `/books` (everyone), `/stats` (you only). You also get security and purchase alerts.
+Everyone: `/books`. You only: `/help` lists every admin command (dashboard, security, books, requests, users); send a PDF captioned `Title | Price | Description` to publish (max 20 MB).
+When both variables are set, the web admin and security pages are switched off. Remove `TELEGRAM_ADMIN_CHAT_ID` to bring them back.
 Run only one copy of the server per bot token.
 
 ## How it works
