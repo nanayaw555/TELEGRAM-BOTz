@@ -3,8 +3,6 @@
 let config = {};
 let selectedBook = null;
 let books = [];
-let heartbeatTimer = null;
-let heartbeatBusy = false;
 let purchaseBusy = false;
 let previousFocus = null;
 
@@ -62,49 +60,6 @@ function setStatus(message, type = "info") {
 
   status.textContent = String(message);
   status.dataset.status = type;
-}
-
-// VISITOR ACTIVITY TRACKING
-
-async function sendHeartbeat() {
-  if (
-    heartbeatBusy ||
-    document.visibilityState === "hidden"
-  ) {
-    return;
-  }
-
-  heartbeatBusy = true;
-
-  try {
-    await api("/api/visitor/heartbeat", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: "{}"
-    });
-  } catch {
-    console.warn("Visitor heartbeat unavailable.");
-  } finally {
-    heartbeatBusy = false;
-  }
-}
-
-function startHeartbeat() {
-  if (heartbeatTimer) return;
-
-  sendHeartbeat();
-
-  heartbeatTimer = setInterval(sendHeartbeat, 30000);
-
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") {
-      sendHeartbeat();
-    }
-  });
-
-  window.addEventListener("pageshow", sendHeartbeat);
 }
 
 // LOAD WEBSITE DATA
@@ -306,7 +261,11 @@ window.closeModal = closeModal;
 
 if (booksContainer) {
   booksContainer.addEventListener("click", event => {
-    const button = event.target.closest('[data-action="buy"]');
+    const target = event.target;
+
+    if (!(target instanceof Element)) return;
+
+    const button = target.closest('[data-action="buy"]');
 
     if (!button || !booksContainer.contains(button)) {
       return;
@@ -444,8 +403,6 @@ if ($("#books")) {
   `;
 }
 
-startHeartbeat();
-
 load().catch(error => {
   console.error("Library loading error:", error);
 
@@ -462,14 +419,5 @@ load().catch(error => {
         <p>Please refresh the page or try again later.</p>
       </div>
     `;
-  }
-});
-
-// CLEAN UP HEARTBEAT TIMER
-
-window.addEventListener("pagehide", () => {
-  if (heartbeatTimer) {
-    clearInterval(heartbeatTimer);
-    heartbeatTimer = null;
   }
 });
