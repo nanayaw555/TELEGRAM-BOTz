@@ -925,3 +925,24 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
     transition-duration: .01ms !important;
   }
 }
+
+/* Live wallpaper and its buttons */
+#live-wallpaper { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+#wallpaper-bar { position: fixed; right: 14px; bottom: 14px; z-index: 20; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+#wallpaper-bar div:not([hidden]) { display: flex; flex-direction: column; gap: 6px; }
+#wallpaper-bar button { min-width: 48px; min-height: 40px; padding: 6px 14px; border-radius: 20px; border: 1px solid #80eaff; background: #08111dee; color: #e8f8ff; cursor: pointer; }
+#wallpaper-bar button[aria-pressed="true"] { background: #80eaff; color: #04111c; font-weight: 700; }
+
+/* Real-looking book: hard cover, spine and page edges */
+.book .cover { height: 300px; min-height: 300px; perspective: 1100px; }
+.book3d { position: relative; width: 170px; height: 245px; transform-style: preserve-3d; transform: rotateY(-28deg); transition: transform .6s; }
+.book:hover .book3d { transform: rotateY(-12deg) translateY(-4px); }
+.book3d .front, .book3d .back { position: absolute; inset: 0; border-radius: 2px 6px 6px 2px; overflow: hidden; background: linear-gradient(150deg,#1b5d85,#0a1a2c); }
+.book3d .front { transform: translateZ(17px); }
+.book3d .back { transform: translateZ(-17px); box-shadow: 14px 16px 30px rgba(0,0,0,.65); }
+.book3d .front img { width: 100%; height: 100%; object-fit: cover; transform: none; border-radius: 0; box-shadow: none; }
+.book:hover .book3d .front img { transform: none; }
+.book3d .front::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg,rgba(0,0,0,.45) 0,rgba(255,255,255,.22) 4%,rgba(0,0,0,.25) 7%,transparent 12%); }
+.book3d .cover-title { position: absolute; inset: 24px 14px; display: flex; align-items: center; justify-content: center; text-align: center; font: 700 18px 'Space Grotesk',sans-serif; color: #e8f8ff; border: 1px solid rgba(232,248,255,.4); padding: 8px; overflow: hidden; overflow-wrap: anywhere; }
+.book3d .spine { position: absolute; top: 0; left: -17px; width: 34px; height: 100%; background: linear-gradient(90deg,#071522,#1b5d85,#071522); transform: rotateY(-90deg); }
+.book3d .pages { position: absolute; top: 4px; right: -15px; width: 32px; height: 237px; background: repeating-linear-gradient(90deg,#f5f0e1 0 2px,#cfc8b4 2px 3px); transform: rotateY(90deg); }
