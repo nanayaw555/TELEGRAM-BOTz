@@ -1,370 +1,238 @@
-
 "use strict";
 
 const $ = selector => document.querySelector(selector);
-
 const api = async (url, options = {}) => {
   const response = await fetch(url, {
     credentials: "same-origin",
     cache: "no-store",
-    headers: {
-      Accept: "application/json",
-      ...(options.headers || {})
-    },
-    ...options
+    ...options,
+    headers: { Accept: "application/json", ...(options.headers || {}) }
   });
-
   let data = {};
-
-  try {
-    data = await response.json();
-  } catch {
-    data = {};
-  }
-
-  if (!response.ok) {
-    throw new Error(data.error || `Request failed (${response.status})`);
-  }
-
+  try { data = await response.json(); } catch { data = {}; }
+  if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
   return data;
 };
 
-let dashboardTimer = null;
-let securityRefreshing = false;
+let refreshTimer = null;
+let refreshing = false;
 let loginBusy = false;
 
 function setText(selector, value) {
-  const element = $(selector);
-  if (element) element.textContent = String(value ?? "");
+  const node = $(selector);
+  if (node) node.textContent = String(value ?? "—");
 }
-
 function formatDate(value) {
   if (!value) return "Unknown";
-
-  const date = new Date(value);
-
-  return Number.isNaN(date.getTime())
-    ? String(value)
-    : date.toLocaleString();
+  let date;
+  if (typeof value === "number" || /^\d+$/.test(String(value))) {
+    const numeric = Number(value);
+    date = new Date(numeric < 100000000000 ? numeric * 1000 : numeric);
+  } else date = new Date(value);
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
 }
-
-function formatEventType(type) {
+function formatBytes(value) {
+  let bytes = Number(value);
+  if (!Number.isFinite(bytes) || bytes < 0) return "—";
+  if (bytes < 1024) return `${bytes.toFixed(0)} B`;
+  const units = ["KB", "MB", "GB", "TB"];
+  let index = -1;
+  do { bytes /= 1024; index++; } while (bytes >= 1024 && index < units.length - 1);
+  return `${bytes.toFixed(2)} ${units[index]}`;
+}
+function addLine(parent, label, value, code = false) {
+  const p = document.createElement("p");
+  p.append(document.createTextNode(`${label}: `));
+  if (code) {
+    const el = document.createElement("code");
+    el.textContent = String(value ?? "Unavailable");
+    p.append(el);
+  } else p.append(document.createTextNode(String(value ?? "—")));
+  parent.append(p);
+}
+function eventLabel(type) {
   const labels = {
+    SUSPICIOUS_REQUEST_SPIKE: "Suspicious request spike",
+    REPEATED_UNKNOWN_API_ROUTE: "Repeated unknown API route",
+    FAILED_ADMIN_LOGIN: "Failed administrator login",
+    FAILED_USER_LOGIN: "Failed user login",
     suspicious_traffic: "Suspicious traffic pattern",
     rate_limit: "Recorded rate-limit event",
     failed_login: "Failed login attempt",
     unknown_route: "Unknown route request"
   };
-
   return labels[type] || String(type || "Security event");
 }
-
-function addLine(parent, label, value, code = false) {
-  const paragraph = document.createElement("p");
-
-  paragraph.append(
-    document.createTextNode(`${label}: `)
-  );
-
-  if (code) {
-    const codeElement = document.createElement("code");
-    codeElement.textContent = String(value ?? "Unavailable");
-    paragraph.append(codeElement);
-  } else {
-    paragraph.append(
-      document.createTextNode(String(value ?? "—"))
-    );
+function renderEvents(events) {
+  const root = $("#securityEventsList");
+  if (!root) return;
+  root.replaceChildren();
+  if (!Array.isArray(events) || !events.length) {
+    const p = document.createElement("p"); p.className = "hint";
+    p.textContent = "No security events have been recorded."; root.append(p); return;
   }
-
-  parent.append(paragraph);
-}
-
-// SECURITY EVENT LIST
-
-function renderSecurityEvents(events) {
-  const container = $("#securityEventsList");
-
-  if (!container) return;
-
-  container.replaceChildren();
-
-  if (!Array.isArray(events) || events.length === 0) {
-    const empty = document.createElement("p");
-    empty.className = "hint";
-    empty.textContent = "No security events have been recorded.";
-    container.append(empty);
-    return;
+  for (const event of events) {
+    const card = document.createElement("article"); card.className = "admin-book";
+    const body = document.createElement("div");
+    const title = document.createElement("b"); title.textContent = eventLabel(event.event_type); body.append(title);
+    addLine(body, "Requests", event.request_count ?? 0);
+    addLine(body, "Route", event.route || "Not specified");
+    addLine(body, "Method", event.method || "—");
+    addLine(body, "Source hash", event.ip_hash || "Unavailable", true);
+    addLine(body, "Details", event.details || "—");
+    const time = document.createElement("p"); time.className = "hint";
+    time.textContent = `Detected: ${formatDate(event.detected_at)}`; body.append(time);
+    card.append(body); root.append(card);
   }
-
-  events.forEach(event => {
-    const card = document.createElement("div");
-    card.className = "admin-book";
-
-    const details = document.createElement("div");
-
-    const heading = document.createElement("b");
-    heading.textContent = formatEventType(event.event_type);
-
-    details.append(heading);
-
-    addLine(details, "Requests recorded", event.request_count ?? 0);
-    addLine(details, "Route", event.route || "Not specified");
-
-    addLine(
-      details,
-      "Source identifier",
-      event.ip_hash || "Unavailable",
-      true
-    );
-
-    const detected = document.createElement("p");
-    detected.className = "hint";
-    detected.textContent = `Detected: ${formatDate(event.detected_at)}`;
-
-    details.append(detected);
-    card.append(details);
-    container.append(card);
-  });
 }
-
-// TRAFFIC SOURCE LIST
-
-function renderSecuritySources(sources) {
-  const container = $("#securitySourcesList");
-
-  if (!container) return;
-
-  container.replaceChildren();
-
-  if (!Array.isArray(sources) || sources.length === 0) {
-    const empty = document.createElement("p");
-    empty.className = "hint";
-    empty.textContent = "No traffic sources are currently being tracked.";
-    container.append(empty);
-    return;
+function renderSources(sources) {
+  const root = $("#securitySourcesList");
+  if (!root) return;
+  root.replaceChildren();
+  if (!Array.isArray(sources) || !sources.length) {
+    const p = document.createElement("p"); p.className = "hint";
+    p.textContent = "No active traffic sources in the current observation window."; root.append(p); return;
   }
-
-  sources.forEach(source => {
-    const card = document.createElement("div");
-    card.className = "admin-book";
-
-    const details = document.createElement("div");
-
-    const heading = document.createElement("b");
-
-    heading.textContent = source.suspicious
-      ? "Suspicious traffic pattern"
-      : "Tracked traffic source";
-
-    details.append(heading);
-
-    addLine(
-      details,
-      "Identifier",
-      source.identifier || "Unavailable",
-      true
-    );
-
-    addLine(details, "Recorded requests", source.requests ?? 0);
-
-    addLine(
-      details,
-      "Status",
-      source.suspicious
-        ? "Flagged for unusual activity"
-        : "No unusual activity flagged"
-    );
-
-    card.append(details);
-    container.append(card);
-  });
+  for (const source of sources) {
+    const card = document.createElement("article"); card.className = "admin-book";
+    const body = document.createElement("div");
+    const title = document.createElement("b");
+    title.textContent = source.suspicious ? "Flagged traffic pattern" : "Tracked traffic source";
+    body.append(title);
+    addLine(body, "Identifier", source.identifier || "Unavailable", true);
+    addLine(body, "Requests in observation window", source.requests ?? 0);
+    addLine(body, "Review status", source.suspicious ? "Flagged for review" : "No unusual pattern flagged");
+    card.append(body); root.append(card);
+  }
 }
-
-// SECURITY MONITORING
-
+function renderChecks(results) {
+  const root = $("#securityChecks");
+  if (!root) return;
+  root.replaceChildren();
+  for (const [name, ok, detail] of results) {
+    const row = document.createElement("div"); row.className = "security-check-row";
+    const status = document.createElement("b"); status.textContent = ok ? "AVAILABLE" : "UNAVAILABLE";
+    status.className = ok ? "check-ok" : "check-warning";
+    const label = document.createElement("span"); label.textContent = name;
+    const note = document.createElement("small"); note.textContent = detail;
+    row.append(label, status, note); root.append(row);
+  }
+}
+function stopRefresh() {
+  if (refreshTimer) clearInterval(refreshTimer);
+  refreshTimer = null;
+}
+function showLogin(message = "") {
+  stopRefresh();
+  $("#dashboard")?.classList.add("hidden");
+  $("#loginPanel")?.classList.remove("hidden");
+  setText("#loginMessage", message);
+}
 async function updateSecurity() {
-  if (securityRefreshing) return;
-
-  securityRefreshing = true;
-
+  if (refreshing) return;
+  refreshing = true;
   try {
-    const data = await api("/api/admin/security");
-
-    setText("#suspiciousRequests", data.suspiciousRequests ?? 0);
-    setText("#blockedRequests", data.blockedRequests ?? 0);
-    setText("#securityEvents", data.totalEvents ?? 0);
-    setText("#trackedSources", data.trackedSources ?? 0);
-
-    setText(
-      "#lastAttackAt",
-      data.lastAttackAt
-        ? formatDate(data.lastAttackAt)
-        : "No suspicious activity recorded."
-    );
-
-    renderSecurityEvents(data.events);
-    renderSecuritySources(data.activeSources);
-
-    setText(
-      "#securityUpdated",
-      `Updated ${new Date().toLocaleTimeString()}`
-    );
-
+    const [security, health] = await Promise.all([
+      api("/api/admin/security"),
+      api("/api/admin/dashboard")
+    ]);
+    setText("#suspiciousRequests", security.suspiciousRequests ?? 0);
+    setText("#blockedRequests", security.blockedRequests ?? 0);
+    setText("#securityEvents", security.totalEvents ?? 0);
+    setText("#trackedSources", security.trackedSources ?? 0);
+    setText("#lastAttackAt", security.lastAttackAt ? formatDate(security.lastAttackAt) : "No security events recorded.");
+    setText("#serverStatus", health.serverStatus || "Unknown");
+    setText("#databaseStatus", health.databaseStatus || "Unknown");
+    setText("#requestRate", health.requestRate ?? 0);
+    setText("#averageResponseTime", health.averageResponseTime ?? "—");
+    setText("#uptime", health.uptime || "—");
+    setText("#memoryUsage", health.memoryUsage ? formatBytes(health.memoryUsage.heapUsed) : "—");
+    setText("#totalMemory", health.memoryUsage ? formatBytes(health.memoryUsage.heapTotal) : "—");
+    renderEvents(security.events);
+    renderSources(security.activeSources);
+    renderChecks([
+      ["Administrator session", true, "Authenticated security API request succeeded."],
+      ["Security event API", true, `${Number(security.totalEvents || 0)} recorded event(s) reported.`],
+      ["Server health API", true, `Server: ${health.serverStatus || "reported"}.`],
+      ["Database query", String(health.databaseStatus).toLowerCase() === "connected", `Database status: ${health.databaseStatus || "not reported"}.`]
+    ]);
+    setText("#securityUpdated", `Updated ${new Date().toLocaleTimeString()}`);
   } catch (error) {
-    console.error("Security monitoring error:", error);
-
-    const events = $("#securityEventsList");
-
-    if (events) {
-      events.textContent =
-        `Unable to load security events: ${error.message}`;
-    }
-
-    const sources = $("#securitySourcesList");
-
-    if (sources) {
-      sources.textContent = "Traffic source information unavailable.";
-    }
-
-    if (error.message.toLowerCase().includes("unauthorized")) {
-      stopAutoRefresh();
-
-      $("#dashboard")?.classList.add("hidden");
-      $("#loginPanel")?.classList.remove("hidden");
-    }
-
-  } finally {
-    securityRefreshing = false;
-  }
+    console.error("Security refresh failed:", error);
+    renderChecks([["Security dashboard endpoints", false, error.message || "Request failed."]]);
+    const msg = String(error.message || "").toLowerCase();
+    if (msg.includes("admin login required") || msg.includes("unauthorized")) showLogin("Your administrator session has expired. Please sign in again.");
+    else setText("#securityUpdated", `Refresh failed: ${error.message}`);
+  } finally { refreshing = false; }
 }
-
-// AUTOMATIC REFRESH
-
-function stopAutoRefresh() {
-  if (dashboardTimer) {
-    clearInterval(dashboardTimer);
-    dashboardTimer = null;
-  }
-}
-
-// SHOW SECURITY DASHBOARD
-
-async function showDash() {
+async function showDashboard() {
   $("#loginPanel")?.classList.add("hidden");
   $("#dashboard")?.classList.remove("hidden");
-
   await updateSecurity();
-
-  stopAutoRefresh();
-
-  dashboardTimer = setInterval(() => {
-    updateSecurity().catch(error => {
-      console.error("Automatic security refresh failed:", error);
-    });
-  }, 10000);
+  stopRefresh();
+  refreshTimer = setInterval(updateSecurity, 10000);
 }
-
-// ADMIN LOGIN
 
 $("#loginForm")?.addEventListener("submit", async event => {
   event.preventDefault();
-
   if (loginBusy) return;
-
   const form = event.currentTarget;
-
   const button = form.querySelector('button[type="submit"]');
-
   if (!button) return;
-
   const oldText = button.textContent;
-
-  loginBusy = true;
-  button.disabled = true;
-  button.textContent = "Checking...";
-
+  loginBusy = true; button.disabled = true; button.textContent = "Checking...";
+  setText("#loginMessage", "");
   try {
     await api("/api/admin/login", {
       method: "POST",
-
-      headers: {
-        "Content-Type": "application/json"
-      },
-
-      body: JSON.stringify({
-        pin: new FormData(form).get("pin")
-      })
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pin: new FormData(form).get("pin") })
     });
-
     form.reset();
-
-    await showDash();
-
+    await showDashboard();
   } catch (error) {
-    alert("Login failed: " + error.message);
-
-  } finally {
-    loginBusy = false;
-    button.disabled = false;
-    button.textContent = oldText;
-  }
+    setText("#loginMessage", `Login failed: ${error.message}`);
+  } finally { loginBusy = false; button.disabled = false; button.textContent = oldText; }
 });
-
-// MANUAL SECURITY REFRESH
 
 $("#refreshSecurity")?.addEventListener("click", async event => {
-  const button = event.currentTarget;
-
-  const oldText = button.textContent;
-
-  button.disabled = true;
-  button.textContent = "Refreshing...";
-
-  try {
-    await updateSecurity();
-
-  } finally {
-    button.disabled = false;
-    button.textContent = oldText;
-  }
+  const button = event.currentTarget; const old = button.textContent;
+  button.disabled = true; button.textContent = "Refreshing...";
+  try { await updateSecurity(); } finally { button.disabled = false; button.textContent = old; }
 });
 
-// ADMIN LOGOUT
+$("#exportSecurity")?.addEventListener("click", async event => {
+  const button = event.currentTarget; const old = button.textContent;
+  button.disabled = true; button.textContent = "Preparing CSV...";
+  try {
+    const response = await fetch("/api/admin/security/export.csv", { credentials: "same-origin", cache: "no-store" });
+    if (!response.ok) {
+      let data = {}; try { data = await response.json(); } catch {}
+      throw new Error(data.error || `Export failed (${response.status})`);
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a"); link.href = url;
+    link.download = "iceman-security-events.csv";
+    document.body.append(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+  } catch (error) { alert(`Could not export security events: ${error.message}`); }
+  finally { button.disabled = false; button.textContent = old; }
+});
 
 $("#logout")?.addEventListener("click", async () => {
   if (!confirm("Are you sure you want to log out?")) return;
-
-  stopAutoRefresh();
-
+  stopRefresh();
   try {
-    await api("/api/admin/logout", {
-      method: "POST"
-    });
-
+    await api("/api/admin/logout", { method: "POST" });
     location.reload();
-
-  } catch (error) {
-    alert("Logout failed: " + error.message);
-  }
+  } catch (error) { alert(`Logout failed: ${error.message}`); }
 });
 
-// CHECK EXISTING ADMIN SESSION
-
-api("/api/admin/session")
-  .then(data => {
-    if (data.loggedIn) {
-      showDash();
-    } else {
-      stopAutoRefresh();
-
-      $("#dashboard")?.classList.add("hidden");
-      $("#loginPanel")?.classList.remove("hidden");
-    }
-  })
-  .catch(error => {
-    console.error("Session check failed:", error);
-  });
-
-// CLEAN UP WHEN LEAVING PAGE
-
-window.addEventListener("pagehide", stopAutoRefresh);
+api("/api/admin/session").then(data => {
+  if (data.loggedIn) showDashboard();
+  else showLogin();
+}).catch(error => {
+  console.error("Admin session check failed:", error);
+  showLogin("Unable to verify the administrator session. Refresh the page or check the server.");
+});
+window.addEventListener("pagehide", stopRefresh);
