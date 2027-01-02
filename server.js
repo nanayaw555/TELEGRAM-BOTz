@@ -118,6 +118,13 @@ const telegram = startTelegram({
   IMAGES,
   removeStoredFile,
   getStatus: () => ({
+    totalHandled: traffic.totalRequests,
+    incoming: formatBytes(traffic.incomingBytes),
+    outgoing: formatBytes(traffic.outgoingBytes),
+    responseMs: traffic.responseTimes.length
+      ? Math.round(traffic.responseTimes.reduce((a, b) => a + b, 0) / traffic.responseTimes.length) : 0,
+    memory: formatBytes(process.memoryUsage().heapUsed),
+    memoryTotal: formatBytes(process.memoryUsage().heapTotal),
     blocked: security.blockedRequests,
     requestsPerMinute: traffic.requestTimes.filter(t => t >= Date.now() - 60000).length,
     uptime: Math.floor(process.uptime()),
